@@ -4,8 +4,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,7 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccessTime
-import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Mic
@@ -50,11 +47,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -80,12 +75,10 @@ private enum class TimePickerTarget {
 }
 
 /**
- * Settings screen per SPEC.md §4.4 & Propuesta v2.
- * Strict group ordering:
+ * Settings screen (Take Your Pill):
  * 1. Apariencia y tema (includes Tamaño de texto: Normal | Grande | Muy grande)
  * 2. Copia de seguridad y sincronización
  * 3. Permisos e integración
- * 4. Configuración JSON (config.json)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -93,7 +86,6 @@ fun SettingsScreen(
     config: AppConfig,
     currentTimeHhmm: String,
     currentYear: Int,
-    configJsonText: String,
     pendingRestoreFileName: String?,
     onSelectThemeMode: (ThemeMode) -> Unit,
     onSetNightStart: (String) -> Unit,
@@ -111,18 +103,16 @@ fun SettingsScreen(
     onTestVoiceCommand: () -> Unit,
     onPinVoiceShortcut: () -> Unit,
     onOpenOnboarding: () -> Unit,
-    onCopyJson: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = TomaClaraTheme.colors
-    var showJson by remember { mutableStateOf(true) }
     var activePicker by remember { mutableStateOf<TimePickerTarget?>(null) }
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(top = 4.dp, bottom = 28.dp),
+            .padding(top = 4.dp, bottom = 84.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         // =====================================================================
@@ -487,7 +477,7 @@ fun SettingsScreen(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "1. Abre Google → Ajustes → Asistente → Accesos directos.\n2. Busca «Registrar toma» de TomaClara.\n3. Asígnale la frase «registra la toma» (funciona sin Play Store).",
+                                text = "1. Abre Google → Ajustes → Asistente → Accesos directos.\n2. Busca «Registrar toma» de Take Your Pill.\n3. Asígnale la frase «registra la toma» (funciona sin Play Store).",
                                 color = colors.muted,
                                 fontSize = 12.5.sp,
                                 lineHeight = 18.sp
@@ -506,74 +496,6 @@ fun SettingsScreen(
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
-                }
-            }
-        }
-
-        // =====================================================================
-        // 4. CONFIGURACIÓN JSON (config.json)
-        // =====================================================================
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                SectionLabel(text = "Configuración JSON (config.json)")
-                Text(
-                    text = if (showJson) "Ocultar" else "Mostrar",
-                    color = colors.teal,
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(role = Role.Button) { showJson = !showJson }
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                )
-            }
-
-            TomaClaraCard {
-                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-                    if (showJson) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 240.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(colors.subtle)
-                                .border(1.dp, colors.border, RoundedCornerShape(14.dp))
-                                .verticalScroll(rememberScrollState())
-                                .horizontalScroll(rememberScrollState())
-                                .padding(14.dp)
-                        ) {
-                            Text(
-                                text = configJsonText,
-                                color = colors.text,
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 12.sp,
-                                lineHeight = 18.sp
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(12.dp))
-                        TomaClaraPillButton(
-                            text = "Copiar JSON",
-                            onClick = { onCopyJson(configJsonText) },
-                            containerColor = colors.tealSoft,
-                            contentColor = colors.teal,
-                            cornerRadius = 14.dp,
-                            minHeight = 48.dp,
-                            fontSize = 14.5.sp,
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                            leadingIcon = Icons.Outlined.ContentCopy,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    } else {
-                        Text(
-                            text = "Pulsa “Mostrar” para inspeccionar el archivo en vivo.",
-                            color = colors.muted,
-                            fontSize = 13.5.sp
-                        )
-                    }
                 }
             }
         }

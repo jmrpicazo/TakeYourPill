@@ -55,8 +55,6 @@ class TakeYourPillRepository(
     fun replaceConfig(newConfig: AppConfig): AppConfig =
         configStore.replace(newConfig)
 
-    fun getConfigJson(): String = configStore.toPrettyJson()
-
     suspend fun captureUndoSnapshot() {
         lastUndoSnapshot = UndoSnapshot(
             treatments = treatmentDao.getAll(),

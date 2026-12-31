@@ -212,7 +212,7 @@ private fun OnboardingStepWelcome() {
         }
         Spacer(modifier = Modifier.height(22.dp))
         Text(
-            text = "Bienvenido a TomaClara",
+            text = "Bienvenido a Take Your Pill",
             color = colors.text,
             fontSize = 28.sp,
             fontWeight = FontWeight.Bold,
