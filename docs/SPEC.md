@@ -91,7 +91,7 @@ Se persiste localmente en el almacenamiento privado de la app (`ConfigStore`, no
 ```
 - `tema_modo`: `"auto"` | `"day"` | `"night"`.
 - `vista_predeterminada`: `"sphere"` | `"timeline"`.
-- `escala_texto`: `"normal"` (`1.0×`) | `"large"` (`1.15×`) | `"extra_large"` (`1.30×`).
+- `escala_texto`: `"normal"` (`1.0×`) | `"large"` (`1.12×`) | `"extra_large"` (`1.24×`).
 - `sincronizacion_nube`: siempre `false`.
 
 ### 3.3. Estrategia de copias de seguridad
@@ -157,7 +157,7 @@ Los grupos deben mostrarse exactamente en este orden (la antigua sección de vis
    - Control segmentado de 3 opciones: `Automático` | `Día` | `Noche`, con subtítulo del motivo activo.
    - Selectores de hora: `Inicio de modo noche` y `Inicio de modo día`.
    - `Vista predeterminada`: `Esfera` | `Línea temporal`.
-   - **`Tamaño de texto`**: control segmentado `Normal` | `Grande` | `Muy grande` (escala tipográfica inmediata `1.0×` / `1.15×` / `1.30×` persistida en `escala_texto`).
+   - **`Tamaño de texto`**: control segmentado `Normal` | `Grande` | `Muy grande` (escala tipográfica inmediata `1.0×` / `1.12×` / `1.24×` persistida en `escala_texto`).
    - Nota explicativa sobre la ausencia de sensor de luz y ubicación.
 2. **Copia de seguridad y sincronización**
    - Badge `100% local · Sin cuentas ni nube` y fecha de `Última copia`.
@@ -213,7 +213,7 @@ Los grupos deben mostrarse exactamente en este orden (la antigua sección de vis
 | Rojo destructivo | `#D93F3F` | `#D93F3F` | Borrado en Historial y confirmación |
 
 ### 6.2. Accesibilidad para personas mayores
-- Escala de texto configurable en Ajustes (`Normal` `1.0×`, `Grande` `1.15×`, `Muy grande` `1.30×`) aplicada al árbol de Compose mediante `LocalDensity`.
+- Escala de texto configurable en Ajustes (`Normal` `1.0×`, `Grande` `1.12×`, `Muy grande` `1.24×`, con tope combinado de `1.6×`) aplicada al árbol de Compose mediante `LocalDensity`.
 - Numerales tabulares (`fontFeatureSettings = "tnum"`) en horas, contadores y calendario.
 - Áreas táctiles generosas: botones `46–52 dp`, interruptores `50×30 dp`, celdas de calendario `48 dp`, ruleta horaria de `44 dp` por fila con selección directa al toque y snap suave, más respuesta háptica en acciones clave.
 
