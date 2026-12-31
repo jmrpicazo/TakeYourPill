@@ -11,6 +11,9 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeUp
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -73,7 +76,7 @@ class CabinetAndHistoryTest {
     }
 
     @Test
-    fun cabinetDisplaysTreatmentsSupportsAddDeleteUndoAndCapturesSnapshots() {
+    fun cabinetDisplaysTreatmentsSupportsWheelPickerEditActiveIngredientDeleteUndoAndSnapshots() {
         composeRule.setContent {
             TakeYourPillApp(viewModel = viewModel)
         }
@@ -87,30 +90,58 @@ class CabinetAndHistoryTest {
 
         composeRule.onNodeWithText("+ Añadir medicamento").assertIsDisplayed()
         composeRule.onNodeWithText("Vitamina D").assertIsDisplayed()
+        composeRule.onNodeWithText("Principio activo: Colecalciferol").assertIsDisplayed()
         composeRule.onNodeWithText("Paracetamol").assertIsDisplayed()
         composeRule.onNodeWithText("Ibuprofeno").assertIsDisplayed()
         composeRule.onNodeWithText("Magnesio").assertIsDisplayed()
 
         composeRule.onRoot().captureRoboImage("src/test/snapshots/botiquin_day.png")
 
-        // Open inline add form and capture snapshot
+        // Open inline add form and verify wheel picker (quarter-hour minutes) + capture snapshot
         composeRule.onNodeWithText("+ Añadir medicamento").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Cerrar formulario").assertIsDisplayed()
+        composeRule.onNodeWithText("Nuevo medicamento").assertIsDisplayed()
+        composeRule.onNodeWithText("Horas").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Minutos").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Nuevo medicamento").performScrollTo()
         composeRule.onRoot().captureRoboImage("src/test/snapshots/botiquin_form_day.png")
 
-        // Add Omeprazol
-        composeRule.onNodeWithContentDescription("Nombre *").performTextInput("Omeprazol")
-        composeRule.onNodeWithContentDescription("Dosis *").performTextInput("20 mg")
-        composeRule.onNodeWithContentDescription("Indicación").performTextInput("En ayunas")
-        composeRule.onNodeWithText("Guardar").performClick()
+        // Add Omeprazol with active ingredient and quarter-hour minute 15 via wheel
+        composeRule.onNodeWithContentDescription("Nombre *").performScrollTo().performTextInput("Omeprazol")
+        composeRule.onNodeWithContentDescription("Principio activo").performScrollTo().performTextInput("Omeprazol magnésico")
+        composeRule.onNodeWithContentDescription("Dosis *").performScrollTo().performTextInput("20 mg")
+        composeRule.onNodeWithContentDescription("Minuto 15").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("Indicación").performScrollTo().performTextInput("En ayunas")
+        composeRule.onNodeWithText("Guardar").performScrollTo().performClick()
 
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText("Omeprazol").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Omeprazol añadido a las 16:00").assertIsDisplayed()
+        composeRule.onNodeWithText("Omeprazol añadido a las 16:15").assertIsDisplayed()
+        composeRule.onNodeWithText("Principio activo: Omeprazol magnésico").performScrollTo().assertIsDisplayed()
 
-        // Delete Omeprazol and Undo
+        // Edit Omeprazol -> scroll above floating toast, change minute to 30 and save
+        composeRule.onNodeWithContentDescription("Editar Omeprazol").performScrollTo()
+        composeRule.onRoot().performTouchInput { swipeUp(startY = centerY, endY = top) }
+        composeRule.onNodeWithContentDescription("Editar Omeprazol").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("Editar medicamento").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithContentDescription("Minuto 30").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        // Scroll the first card below the form into view so "Guardar cambios" sits in the middle, above the toast
+        composeRule.onNodeWithText("Vitamina D").performScrollTo()
+        composeRule.onNodeWithText("Guardar cambios").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("Omeprazol actualizado").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("20 mg · 16:30 · En ayunas").performScrollTo().assertIsDisplayed()
+
+        // Delete Omeprazol and Undo (scroll above toast first)
+        composeRule.onNodeWithContentDescription("Eliminar Omeprazol").performScrollTo()
+        composeRule.onRoot().performTouchInput { swipeUp(startY = centerY, endY = top) }
         composeRule.onNodeWithContentDescription("Eliminar Omeprazol").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText("Omeprazol eliminado").fetchSemanticsNodes().isNotEmpty()
@@ -122,7 +153,7 @@ class CabinetAndHistoryTest {
     }
 
     @Test
-    fun historyCalendarHasNoBackupBlockReviewsWarningsAndCapturesSnapshots() {
+    fun historyCalendarHasNoBackupBlockReviewsWarningsSupportsSwipeDeleteAndCapturesSnapshots() {
         composeRule.setContent {
             TakeYourPillApp(viewModel = viewModel)
         }
@@ -138,11 +169,13 @@ class CabinetAndHistoryTest {
         composeRule.onNodeWithText("5 tomas sin confirmar").assertIsDisplayed()
         composeRule.onNodeWithText("Diciembre 2026").assertIsDisplayed()
         composeRule.onNodeWithText("Miércoles, 30 de diciembre").assertIsDisplayed()
-        composeRule.onNodeWithText("Completa").assertIsDisplayed()
+        composeRule.onNodeWithText("Desliza un registro a la izquierda para borrarlo").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Completa").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Con omisiones").assertIsDisplayed()
         composeRule.onAllNodesWithText("Crear copia .ZIP").assertCountEquals(0)
         composeRule.onAllNodesWithText("Exportar 2026.csv").assertCountEquals(0)
 
+        composeRule.onNodeWithText("5 tomas sin confirmar").performScrollTo()
         composeRule.onRoot().captureRoboImage("src/test/snapshots/historial_day.png")
 
         // Capture Night snapshot too
@@ -152,8 +185,27 @@ class CabinetAndHistoryTest {
         viewModel.setThemeMode(ThemeMode.DAY)
         composeRule.waitForIdle()
 
+        // Scroll doses cleanly into view, swipe left on Vitamina D (08:00), capture snapshot, delete & undo
+        composeRule.onNodeWithText("Magnesio").performScrollTo()
+        composeRule.onNodeWithText("Vitamina D").performScrollTo()
+        composeRule.onNodeWithText("Vitamina D").performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage("src/test/snapshots/historial_swipe_delete_day.png")
+
+        composeRule.onNodeWithContentDescription("Eliminar registro Vitamina D 08:00").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("Registro de Vitamina D eliminado").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onAllNodesWithText("Vitamina D").assertCountEquals(0)
+
+        // Undo restores deleted history entry
+        composeRule.onNodeWithText("Deshacer").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("Vitamina D").fetchSemanticsNodes().isNotEmpty()
+        }
+
         // Click "Revisar" -> jumps from Dec 30 to previous warning day Dec 29
-        composeRule.onNodeWithText("Revisar").performClick()
+        composeRule.onNodeWithText("Revisar").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText("Martes, 29 de diciembre").fetchSemanticsNodes().isNotEmpty()
         }

@@ -75,6 +75,7 @@ private data class NavUiState(
     val lastMainTab: AppTab = AppTab.HOY,
     val hoyViewOverride: DefaultView? = null,
     val showAddMedForm: Boolean = false,
+    val editingTreatmentId: Long? = null,
     val selectedDateKey: String? = null,
     val calendarYear: Int? = null,
     val calendarMonth: Int? = null,
@@ -101,6 +102,7 @@ data class MainUiState(
     val todayDoses: List<DoseLogEntity> = emptyList(),
     val totalWarnings: Int = 0,
     val showAddMedForm: Boolean = false,
+    val editingTreatmentId: Long? = null,
     val selectedDateKey: String = "",
     val calendarYear: Int = 2026,
     val calendarMonth: Int = 12,
@@ -160,6 +162,7 @@ class MainViewModel(
             todayDoses = todayDoses,
             totalWarnings = totalWarnings,
             showAddMedForm = nav.showAddMedForm,
+            editingTreatmentId = nav.editingTreatmentId,
             selectedDateKey = nav.selectedDateKey ?: todayKey,
             calendarYear = nav.calendarYear ?: todayDate.year,
             calendarMonth = nav.calendarMonth ?: todayDate.monthValue,
@@ -402,19 +405,74 @@ class MainViewModel(
     }
 
     fun toggleAddMedForm() {
-        navState.update { it.copy(showAddMedForm = !it.showAddMedForm) }
+        navState.update { current ->
+            val opening = !current.showAddMedForm || current.editingTreatmentId != null
+            current.copy(
+                showAddMedForm = opening,
+                editingTreatmentId = null
+            )
+        }
     }
 
-    fun addTreatment(name: String, dose: String, timeHhmm: String, note: String) {
+    fun startEditTreatment(treatmentId: Long) {
+        navState.update {
+            it.copy(
+                showAddMedForm = true,
+                editingTreatmentId = treatmentId
+            )
+        }
+    }
+
+    fun closeTreatmentForm() {
+        navState.update {
+            it.copy(
+                showAddMedForm = false,
+                editingTreatmentId = null
+            )
+        }
+    }
+
+    fun addTreatment(
+        name: String,
+        activeIngredient: String,
+        dose: String,
+        timeHhmm: String,
+        note: String
+    ) {
         viewModelScope.launch {
             repository.addTreatment(
                 name = name,
                 dose = dose,
                 timeHhmm = timeHhmm,
+                note = note,
+                activeIngredient = activeIngredient
+            )
+            navState.update { it.copy(showAddMedForm = false, editingTreatmentId = null) }
+            showToast("${name.trim()} añadido a las ${timeHhmm.trim()}", canUndo = true)
+        }
+    }
+
+    fun updateTreatment(
+        treatmentId: Long,
+        name: String,
+        activeIngredient: String,
+        dose: String,
+        timeHhmm: String,
+        note: String
+    ) {
+        viewModelScope.launch {
+            val updated = repository.updateTreatment(
+                treatmentId = treatmentId,
+                name = name,
+                activeIngredient = activeIngredient,
+                dose = dose,
+                timeHhmm = timeHhmm,
                 note = note
             )
-            navState.update { it.copy(showAddMedForm = false) }
-            showToast("${name.trim()} añadido a las ${timeHhmm.trim()}", canUndo = true)
+            navState.update { it.copy(showAddMedForm = false, editingTreatmentId = null) }
+            if (updated) {
+                showToast("${name.trim()} actualizado", canUndo = true)
+            }
         }
     }
 
@@ -435,7 +493,26 @@ class MainViewModel(
         viewModelScope.launch {
             val deletedName = repository.deleteTreatment(treatmentId)
             if (deletedName != null) {
+                navState.update {
+                    if (it.editingTreatmentId == treatmentId) {
+                        it.copy(showAddMedForm = false, editingTreatmentId = null)
+                    } else {
+                        it
+                    }
+                }
                 showToast("$deletedName eliminado", canUndo = true)
+            }
+        }
+    }
+
+    fun deleteDoseLog(doseId: Long) {
+        viewModelScope.launch {
+            val deleted = repository.deleteDoseLog(doseId)
+            if (deleted != null) {
+                navState.update {
+                    if (it.highlightDoseId == doseId) it.copy(highlightDoseId = null) else it
+                }
+                showToast("Registro de ${deleted.treatmentName} eliminado", canUndo = true)
             }
         }
     }

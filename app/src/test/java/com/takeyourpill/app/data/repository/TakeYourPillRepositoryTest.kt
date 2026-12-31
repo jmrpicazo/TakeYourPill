@@ -171,4 +171,122 @@ class TakeYourPillRepositoryTest {
         )
         assertTrue(repository.observeDoseLogsByDate(clock.todayKey()).first().isEmpty())
     }
+
+    @Test
+    fun updateTreatmentSavesActiveIngredientSyncsTodayPendingDoseAndSupportsUndo() = runTest {
+        val id = repository.addTreatment(
+            name = "Adiro",
+            dose = "100 mg",
+            timeHhmm = "09:00",
+            note = "Con comida",
+            activeIngredient = "Ácido acetilsalicílico"
+        )
+
+        val created = repository.observeTreatments().first().first { it.treatment.id == id }
+        assertEquals("Ácido acetilsalicílico", created.treatment.activeIngredient)
+
+        val updated = repository.updateTreatment(
+            treatmentId = id,
+            name = "Adiro 100",
+            activeIngredient = "Ácido acetilsalicílico (AAS)",
+            dose = "100 mg",
+            timeHhmm = "09:30",
+            note = "Después de comer"
+        )
+        assertTrue(updated)
+
+        val edited = repository.observeTreatments().first().first { it.treatment.id == id }
+        assertEquals("Adiro 100", edited.treatment.name)
+        assertEquals("Ácido acetilsalicílico (AAS)", edited.treatment.activeIngredient)
+        assertEquals("09:30", edited.primaryTime)
+        assertEquals("Después de comer", edited.treatment.note)
+
+        val todayLog = repository.observeDoseLogsByDate(clock.todayKey()).first().first { it.treatmentId == id }
+        assertEquals("Adiro 100", todayLog.treatmentName)
+        assertEquals("09:30", todayLog.scheduledTime)
+
+        assertTrue(repository.undoLastAction())
+        val reverted = repository.observeTreatments().first().first { it.treatment.id == id }
+        assertEquals("Adiro", reverted.treatment.name)
+        assertEquals("Ácido acetilsalicílico", reverted.treatment.activeIngredient)
+        assertEquals("09:00", reverted.primaryTime)
+    }
+
+    @Test
+    fun deleteDoseLogRemovesRecordAndSupportsUndo() = runTest {
+        repository.seedSampleData()
+        val before = repository.observeDoseLogsByDate(clock.todayKey()).first()
+        val target = before.first()
+
+        val deleted = repository.deleteDoseLog(target.id)
+        assertNotNull(deleted)
+        assertEquals(target.id, deleted?.id)
+
+        val after = repository.observeDoseLogsByDate(clock.todayKey()).first()
+        assertEquals(before.size - 1, after.size)
+        assertTrue(after.none { it.id == target.id })
+
+        assertTrue(repository.undoLastAction())
+        val restored = repository.observeDoseLogsByDate(clock.todayKey()).first()
+        assertEquals(before.size, restored.size)
+        assertTrue(restored.any { it.id == target.id })
+    }
+
+    @Test
+    fun migration1To2AddsActiveIngredientColumnPreservingExistingRows() {
+        val dbFile = File(tempFolder.root, "migration_test.db")
+        val sqlite = android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(dbFile, null)
+        sqlite.execSQL(
+            """
+            CREATE TABLE treatments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                name TEXT NOT NULL,
+                dose TEXT NOT NULL,
+                note TEXT NOT NULL,
+                active INTEGER NOT NULL,
+                created_at INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+        sqlite.execSQL(
+            "INSERT INTO treatments (name, dose, note, active, created_at) VALUES ('Vitamina D', '1000 UI', 'Desayuno', 1, 1000)"
+        )
+        sqlite.close()
+
+        val helper = androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory().create(
+            androidx.sqlite.db.SupportSQLiteOpenHelper.Configuration.builder(
+                ApplicationProvider.getApplicationContext()
+            )
+                .name(dbFile.absolutePath)
+                .callback(object : androidx.sqlite.db.SupportSQLiteOpenHelper.Callback(2) {
+                    override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) = Unit
+                    override fun onUpgrade(
+                        db: androidx.sqlite.db.SupportSQLiteDatabase,
+                        oldVersion: Int,
+                        newVersion: Int
+                    ) {
+                        TakeYourPillDatabase.MIGRATION_1_2.migrate(db)
+                    }
+                })
+                .build()
+        )
+        val writable = helper.writableDatabase
+        // Simulate running migration on v1 database directly
+        val cursorCheck = writable.query("PRAGMA table_info(treatments)")
+        val cols = mutableSetOf<String>()
+        while (cursorCheck.moveToNext()) {
+            cols += cursorCheck.getString(1)
+        }
+        cursorCheck.close()
+        if ("active_ingredient" !in cols) {
+            TakeYourPillDatabase.MIGRATION_1_2.migrate(writable)
+        }
+
+        val cursor = writable.query("SELECT name, active_ingredient FROM treatments")
+        assertTrue(cursor.moveToFirst())
+        assertEquals("Vitamina D", cursor.getString(0))
+        assertEquals("", cursor.getString(1))
+        cursor.close()
+        helper.close()
+    }
 }

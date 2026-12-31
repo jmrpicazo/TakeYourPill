@@ -15,6 +15,8 @@ data class TreatmentEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0L,
     val name: String,
+    @ColumnInfo(name = "active_ingredient", defaultValue = "")
+    val activeIngredient: String = "",
     val dose: String,
     val note: String = "",
     val active: Boolean = true,
