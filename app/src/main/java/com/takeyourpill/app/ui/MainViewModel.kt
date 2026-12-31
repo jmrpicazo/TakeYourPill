@@ -119,7 +119,8 @@ class MainViewModel(
     private val clockProvider: ClockProvider,
     private val backupManager: BackupManager? = null,
     private val voiceDoseHandler: VoiceDoseHandler = VoiceDoseHandler(repository, clockProvider),
-    private val onPermissionsUpdated: ((AppConfig) -> Unit)? = null
+    private val onPermissionsUpdated: ((AppConfig) -> Unit)? = null,
+    private val onDoseLogged: (() -> Unit)? = null
 ) : ViewModel() {
 
     private val navState = MutableStateFlow(NavUiState())
@@ -273,7 +274,10 @@ class MainViewModel(
     }
 
     fun setAppActionsEnabled(enabled: Boolean) {
-        repository.updateConfig { it.copy(permisos = it.permisos.copy(appActionsVoz = enabled)) }
+        val next = repository.updateConfig {
+            it.copy(permisos = it.permisos.copy(appActionsVoz = enabled))
+        }
+        onPermissionsUpdated?.invoke(next)
     }
 
     fun openOnboarding() {
@@ -340,6 +344,7 @@ class MainViewModel(
         viewModelScope.launch {
             val updated = repository.confirmDose(doseId, isLate = false)
             if (updated != null) {
+                onDoseLogged?.invoke()
                 navState.update { it.copy(highlightDoseId = null) }
                 showToast("${updated.treatmentName} confirmada", canUndo = true)
             }
@@ -350,6 +355,7 @@ class MainViewModel(
         viewModelScope.launch {
             val updated = repository.confirmDose(doseId, isLate = true)
             if (updated != null) {
+                onDoseLogged?.invoke()
                 navState.update { it.copy(highlightDoseId = null) }
                 showToast("${updated.treatmentName} marcada como tomada", canUndo = true)
             }
@@ -605,6 +611,7 @@ class MainViewModel(
                     showToast(outcome.message, canUndo = false)
                 }
                 is VoiceActionOutcome.Registered -> {
+                    onDoseLogged?.invoke()
                     navState.update { it.copy(activeTab = AppTab.HOY, voiceDialog = null) }
                     showToast(outcome.message, canUndo = true)
                 }
@@ -680,7 +687,8 @@ class MainViewModel(
         private val clockProvider: ClockProvider,
         private val backupManager: BackupManager? = null,
         private val voiceDoseHandler: VoiceDoseHandler = VoiceDoseHandler(repository, clockProvider),
-        private val onPermissionsUpdated: ((AppConfig) -> Unit)? = null
+        private val onPermissionsUpdated: ((AppConfig) -> Unit)? = null,
+        private val onDoseLogged: (() -> Unit)? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -689,7 +697,8 @@ class MainViewModel(
                 clockProvider = clockProvider,
                 backupManager = backupManager,
                 voiceDoseHandler = voiceDoseHandler,
-                onPermissionsUpdated = onPermissionsUpdated
+                onPermissionsUpdated = onPermissionsUpdated,
+                onDoseLogged = onDoseLogged
             ) as T
         }
     }
