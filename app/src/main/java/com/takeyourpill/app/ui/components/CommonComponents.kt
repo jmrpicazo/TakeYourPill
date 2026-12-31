@@ -333,7 +333,7 @@ fun AppTopHeader(
             Column {
                 if (showEyebrow) {
                     Text(
-                        text = "TomaClara",
+                        text = "Take Your Pill",
                         color = colors.muted,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
