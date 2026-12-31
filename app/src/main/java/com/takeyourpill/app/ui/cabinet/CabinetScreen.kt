@@ -20,11 +20,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Medication
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -72,12 +74,19 @@ fun CabinetScreen(
     var note by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
 
+    val medallionPalette = listOf(
+        colors.medallionBlueBg to colors.medallionBlueFg,
+        colors.medallionPeachBg to colors.medallionPeachFg,
+        colors.medallionSageBg to colors.medallionSageFg,
+        colors.medallionLavenderBg to colors.medallionLavenderFg
+    )
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(top = 4.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         TomaClaraPillButton(
             text = if (showAddForm) "Cerrar formulario" else "+ Añadir medicamento",
@@ -87,8 +96,11 @@ fun CabinetScreen(
             },
             containerColor = colors.teal,
             contentColor = Color.White,
-            cornerRadius = 12.dp,
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            cornerRadius = 16.dp,
+            minHeight = 52.dp,
+            fontSize = 16.sp,
+            elevation = 3.dp,
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
             modifier = Modifier.fillMaxWidth()
         )
 
@@ -99,8 +111,8 @@ fun CabinetScreen(
         ) {
             TomaClaraCard {
                 Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     FormInputField(
                         label = "Nombre *",
@@ -114,7 +126,7 @@ fun CabinetScreen(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         FormInputField(
                             label = "Dosis *",
@@ -149,14 +161,14 @@ fun CabinetScreen(
                         Text(
                             text = formError.orEmpty(),
                             color = colors.warn,
-                            fontSize = 11.5.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         TomaClaraPillButton(
                             text = "Cancelar",
@@ -167,8 +179,9 @@ fun CabinetScreen(
                             containerColor = colors.card,
                             contentColor = colors.text,
                             borderColor = colors.border,
-                            cornerRadius = 999.dp,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            minHeight = 48.dp,
+                            fontSize = 15.sp,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             modifier = Modifier.weight(1f)
                         )
                         TomaClaraPillButton(
@@ -196,8 +209,9 @@ fun CabinetScreen(
                             },
                             containerColor = colors.teal,
                             contentColor = Color.White,
-                            cornerRadius = 999.dp,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            minHeight = 48.dp,
+                            fontSize = 15.sp,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -210,50 +224,70 @@ fun CabinetScreen(
                 Text(
                     text = "No hay medicamentos en el botiquín.",
                     color = colors.muted,
-                    fontSize = 13.sp,
+                    fontSize = 15.sp,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(20.dp)
+                        .padding(24.dp)
                 )
             }
         } else {
-            treatments.forEach { item ->
+            treatments.forEachIndexed { index, item ->
                 val t = item.treatment
+                val (medBg, medFg) = medallionPalette[index % medallionPalette.size]
+
                 TomaClaraCard(
-                    modifier = Modifier.alpha(if (t.active) 1f else 0.65f)
+                    modifier = Modifier.alpha(if (t.active) 1f else 0.62f)
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 13.dp),
+                            .padding(horizontal = 16.dp, vertical = 15.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        // Circular pastel medication medallion (Propuesta v2)
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(medBg),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Medication,
+                                contentDescription = null,
+                                tint = medFg,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = t.name,
                                 color = colors.text,
-                                fontSize = 14.5.sp,
+                                fontSize = 17.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            Spacer(modifier = Modifier.height(2.dp))
+                            Spacer(modifier = Modifier.height(3.dp))
                             Text(
                                 text = "${t.dose} · ${item.primaryTime} · ${t.note}",
                                 color = colors.muted,
-                                fontSize = 11.5.sp,
+                                style = TextStyle(
+                                    fontSize = 13.5.sp,
+                                    lineHeight = 18.sp,
+                                    fontFeatureSettings = "tnum"
+                                ),
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
 
-                        Spacer(modifier = Modifier.width(10.dp))
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             TomaClaraSwitch(
                                 checked = t.active,
@@ -262,13 +296,13 @@ fun CabinetScreen(
                             )
                             IconButton(
                                 onClick = { onDeleteTreatment(t.id) },
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(36.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Delete,
                                     contentDescription = "Eliminar ${t.name}",
                                     tint = colors.muted,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                         }
@@ -292,25 +326,25 @@ private fun FormInputField(
         Text(
             text = label,
             color = colors.muted,
-            fontSize = 11.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold
         )
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(5.dp))
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(38.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .height(46.dp)
+                .clip(RoundedCornerShape(12.dp))
                 .background(colors.subtle)
-                .border(1.dp, colors.border, RoundedCornerShape(10.dp))
-                .padding(horizontal = 11.dp),
+                .border(1.dp, colors.border, RoundedCornerShape(12.dp))
+                .padding(horizontal = 13.dp),
             contentAlignment = Alignment.CenterStart
         ) {
             if (value.isEmpty()) {
                 Text(
                     text = placeholder,
-                    color = colors.muted.copy(alpha = 0.7f),
-                    fontSize = 13.sp
+                    color = colors.muted.copy(alpha = 0.72f),
+                    fontSize = 15.sp
                 )
             }
             BasicTextField(
@@ -319,8 +353,8 @@ private fun FormInputField(
                 singleLine = true,
                 textStyle = TextStyle(
                     color = colors.text,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Normal
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium
                 ),
                 cursorBrush = SolidColor(colors.teal),
                 modifier = Modifier

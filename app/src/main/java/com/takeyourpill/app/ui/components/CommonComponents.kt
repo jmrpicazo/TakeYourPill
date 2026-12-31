@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -56,6 +56,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -64,6 +66,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.takeyourpill.app.data.model.DefaultView
@@ -76,7 +79,8 @@ fun TomaClaraCard(
     modifier: Modifier = Modifier,
     containerColor: Color = TomaClaraTheme.colors.card,
     borderColor: Color = TomaClaraTheme.colors.border,
-    cornerRadius: Dp = 18.dp,
+    cornerRadius: Dp = 22.dp,
+    elevation: Dp = if (TomaClaraTheme.colors.isDark) 3.dp else 2.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Surface(
@@ -84,7 +88,7 @@ fun TomaClaraCard(
         shape = RoundedCornerShape(cornerRadius),
         color = containerColor,
         border = BorderStroke(1.dp, borderColor),
-        shadowElevation = if (TomaClaraTheme.colors.isDark) 2.dp else 1.dp
+        shadowElevation = elevation
     ) {
         Column(content = content)
     }
@@ -98,9 +102,9 @@ fun SectionLabel(
     Text(
         text = text.uppercase(),
         color = TomaClaraTheme.colors.muted,
-        fontSize = 11.sp,
+        fontSize = 12.sp,
         fontWeight = FontWeight.Bold,
-        letterSpacing = 0.7.sp,
+        letterSpacing = 0.8.sp,
         modifier = modifier
     )
 }
@@ -117,6 +121,7 @@ enum class BadgeStyle {
 fun StatusBadge(
     text: String,
     style: BadgeStyle,
+    leadingIcon: ImageVector? = null,
     modifier: Modifier = Modifier
 ) {
     val colors = TomaClaraTheme.colors
@@ -127,20 +132,29 @@ fun StatusBadge(
         BadgeStyle.OMITTED -> Triple(colors.omittedSoft, colors.omitted, null)
         BadgeStyle.PENDING -> Triple(colors.subtle, colors.muted, null)
     }
-    Box(
+    Row(
         modifier = modifier
             .clip(CircleShape)
             .background(bg)
             .then(
                 if (border != null) Modifier.border(1.dp, border, CircleShape) else Modifier
             )
-            .padding(horizontal = 9.dp, vertical = 3.dp),
-        contentAlignment = Alignment.Center
+            .padding(horizontal = 11.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
+        if (leadingIcon != null) {
+            Icon(
+                imageVector = leadingIcon,
+                contentDescription = null,
+                tint = fg,
+                modifier = Modifier.size(14.dp)
+            )
+        }
         Text(
             text = text,
             color = fg,
-            fontSize = 11.sp,
+            fontSize = 12.5.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1
         )
@@ -156,21 +170,22 @@ fun TomaClaraSwitch(
     enabled: Boolean = true
 ) {
     val colors = TomaClaraTheme.colors
+    val haptics = LocalHapticFeedback.current
     val trackColor by animateColorAsState(
         targetValue = if (checked) colors.teal else colors.track,
         animationSpec = tween(180),
         label = "switchTrack"
     )
     val thumbOffset by animateDpAsState(
-        targetValue = if (checked) 18.dp else 0.dp,
+        targetValue = if (checked) 20.dp else 0.dp,
         animationSpec = tween(180),
         label = "switchThumb"
     )
 
     Box(
         modifier = modifier
-            .size(width = 44.dp, height = 26.dp)
-            .alpha(if (enabled) 1f else 0.5f)
+            .size(width = 50.dp, height = 30.dp)
+            .alpha(if (enabled) 1f else 0.45f)
             .clip(CircleShape)
             .background(trackColor)
             .semantics {
@@ -183,7 +198,10 @@ fun TomaClaraSwitch(
                     Modifier.clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
-                    ) { onCheckedChange(!checked) }
+                    ) {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onCheckedChange(!checked)
+                    }
                 } else {
                     Modifier
                 }
@@ -194,7 +212,7 @@ fun TomaClaraSwitch(
         Box(
             modifier = Modifier
                 .offset(x = thumbOffset)
-                .size(20.dp)
+                .size(24.dp)
                 .shadow(2.dp, CircleShape)
                 .clip(CircleShape)
                 .background(Color.White)
@@ -210,10 +228,11 @@ fun <T> SegmentedControl(
     modifier: Modifier = Modifier
 ) {
     val colors = TomaClaraTheme.colors
+    val haptics = LocalHapticFeedback.current
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(colors.subtle)
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -233,24 +252,28 @@ fun <T> SegmentedControl(
             Box(
                 modifier = Modifier
                     .weight(1f)
+                    .heightIn(min = 42.dp)
                     .then(
-                        if (isSelected) Modifier.shadow(1.dp, RoundedCornerShape(9.dp)) else Modifier
+                        if (isSelected) Modifier.shadow(2.dp, RoundedCornerShape(11.dp)) else Modifier
                     )
-                    .clip(RoundedCornerShape(9.dp))
+                    .clip(RoundedCornerShape(11.dp))
                     .background(bg)
-                    .clickable { onOptionSelected(value) }
+                    .clickable {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onOptionSelected(value)
+                    }
                     .semantics {
                         selected = isSelected
                         role = Role.Tab
                     }
-                    .padding(vertical = 8.dp, horizontal = 6.dp),
+                    .padding(vertical = 9.dp, horizontal = 6.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = label,
                     color = fg,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.5.sp,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -278,6 +301,7 @@ fun AppTopHeader(
         AppTab.HISTORIAL -> "Historial"
         AppTab.AJUSTES -> "Ajustes"
     }
+    val showEyebrow = activeTab == AppTab.HOY || activeTab == AppTab.BOTIQUIN
 
     Row(
         modifier = modifier
@@ -295,32 +319,43 @@ fun AppTopHeader(
                 IconButton(
                     onClick = onNavigateBack,
                     modifier = Modifier
-                        .size(36.dp)
-                        .offset(x = (-6).dp)
+                        .size(44.dp)
+                        .offset(x = (-8).dp)
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = "Volver",
-                        tint = colors.muted
+                        tint = colors.text,
+                        modifier = Modifier.size(24.dp)
                     )
                 }
-                Spacer(modifier = Modifier.width(2.dp))
             }
-            Text(
-                text = title,
-                color = colors.text,
-                fontSize = 21.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.4).sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Column {
+                if (showEyebrow) {
+                    Text(
+                        text = "TomaClara",
+                        color = colors.muted,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.2.sp
+                    )
+                }
+                Text(
+                    text = title,
+                    color = colors.text,
+                    fontSize = 25.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.5).sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
 
         if (activeTab != AppTab.AJUSTES) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 if (activeTab == AppTab.HOY) {
                     ViewModePill(
@@ -329,25 +364,25 @@ fun AppTopHeader(
                     )
                     IconButton(
                         onClick = onToggleQuickTheme,
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(42.dp)
                     ) {
                         Icon(
                             imageVector = if (isDarkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
                             contentDescription = "Cambiar tema",
-                            tint = if (isDarkTheme) Color(0xFFF59E0B) else colors.muted,
-                            modifier = Modifier.size(19.dp)
+                            tint = if (isDarkTheme) Color(0xFFF5A31A) else colors.muted,
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                 }
                 IconButton(
                     onClick = onOpenSettings,
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(42.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Settings,
                         contentDescription = "Ajustes",
                         tint = colors.muted,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(22.dp)
                     )
                 }
             }
@@ -394,7 +429,7 @@ private fun PillToggleButton(
     val colors = TomaClaraTheme.colors
     Box(
         modifier = Modifier
-            .size(width = 30.dp, height = 28.dp)
+            .size(width = 36.dp, height = 34.dp)
             .clip(CircleShape)
             .background(if (active) colors.tealSoft else Color.Transparent)
             .clickable(onClick = onClick)
@@ -408,7 +443,7 @@ private fun PillToggleButton(
             imageVector = icon,
             contentDescription = null,
             tint = if (active) colors.teal else colors.muted,
-            modifier = Modifier.size(16.dp)
+            modifier = Modifier.size(19.dp)
         )
     }
 }
@@ -431,7 +466,7 @@ fun AppBottomNavBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             BottomNavItem(
@@ -496,11 +531,11 @@ private fun BottomNavItem(
             }
             .padding(vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(width = 56.dp, height = 30.dp)
+                .size(width = 64.dp, height = 34.dp)
                 .clip(CircleShape)
                 .background(pillBg),
             contentAlignment = Alignment.Center
@@ -509,14 +544,14 @@ private fun BottomNavItem(
                 imageVector = icon,
                 contentDescription = label,
                 tint = tint,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(23.dp)
             )
             if (badgeCount > 0) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .offset(x = (-6).dp, y = 1.dp)
-                        .defaultMinSize(minWidth = 17.dp, minHeight = 17.dp)
+                        .offset(x = (-6).dp, y = 0.dp)
+                        .defaultMinSize(minWidth = 20.dp, minHeight = 20.dp)
                         .clip(CircleShape)
                         .background(colors.warn)
                         .border(2.dp, colors.card, CircleShape)
@@ -526,7 +561,7 @@ private fun BottomNavItem(
                     Text(
                         text = badgeCount.toString(),
                         color = Color.White,
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -535,8 +570,8 @@ private fun BottomNavItem(
         Text(
             text = label,
             color = tint,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
             maxLines = 1
         )
     }
@@ -560,35 +595,35 @@ fun TomaClaraToastBanner(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = colors.toastBg,
                 shadowElevation = 8.dp
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
                         text = toast.message,
                         color = colors.toastText,
-                        fontSize = 12.5.sp,
+                        fontSize = 14.5.sp,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier.weight(1f)
                     )
                     if (toast.canUndo) {
-                        Spacer(modifier = Modifier.width(10.dp))
+                        Spacer(modifier = Modifier.width(12.dp))
                         Text(
                             text = "Deshacer",
                             color = colors.toastAction,
-                            fontSize = 12.sp,
+                            fontSize = 14.5.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
+                                .clip(RoundedCornerShape(8.dp))
                                 .clickable(onClick = onUndo)
-                                .padding(horizontal = 6.dp, vertical = 3.dp)
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
                 }
@@ -606,15 +641,23 @@ fun TomaClaraPillButton(
     modifier: Modifier = Modifier,
     borderColor: Color? = null,
     cornerRadius: Dp = 999.dp,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+    minHeight: Dp = 46.dp,
+    fontSize: TextUnit = 15.sp,
+    elevation: Dp = 0.dp,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 18.dp, vertical = 11.dp),
     leadingIcon: ImageVector? = null
 ) {
+    val haptics = LocalHapticFeedback.current
     Surface(
-        onClick = onClick,
-        modifier = modifier,
+        onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onClick()
+        },
+        modifier = modifier.heightIn(min = minHeight),
         shape = RoundedCornerShape(cornerRadius),
         color = containerColor,
-        border = borderColor?.let { BorderStroke(1.dp, it) }
+        border = borderColor?.let { BorderStroke(1.dp, it) },
+        shadowElevation = elevation
     ) {
         Row(
             modifier = Modifier.padding(contentPadding),
@@ -626,16 +669,17 @@ fun TomaClaraPillButton(
                     imageVector = leadingIcon,
                     contentDescription = null,
                     tint = contentColor,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(18.dp)
                 )
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(7.dp))
             }
             Text(
                 text = text,
                 color = contentColor,
-                fontSize = 12.5.sp,
+                fontSize = fontSize,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

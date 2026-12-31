@@ -23,14 +23,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -38,9 +39,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -58,7 +61,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 /**
- * Historial screen per SPEC.md §4.3 & docs/index.html.
+ * Historial screen per SPEC.md §4.3 & Propuesta v2.
  * Strict MVP rule: NO backup or export block appears in this screen.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -84,7 +87,7 @@ fun HistoryScreen(
     modifier: Modifier = Modifier
 ) {
     val colors = TomaClaraTheme.colors
-    val logsByDate = androidx.compose.runtime.remember(allDoseLogs) {
+    val logsByDate = remember(allDoseLogs) {
         allDoseLogs.groupBy { it.dateKey }
     }
     val todayDate = runCatching { LocalDate.parse(todayKey, ClockProvider.DATE_KEY_FORMATTER) }
@@ -102,49 +105,54 @@ fun HistoryScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(top = 4.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Conditional top warning banner
+        // Conditional top warm honey-amber warning banner
         if (totalWarnings > 0) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(20.dp),
                 color = colors.warnSoft,
-                border = BorderStroke(1.dp, colors.warnBorder)
+                border = BorderStroke(1.dp, colors.warnBorder),
+                shadowElevation = if (colors.isDark) 2.dp else 1.dp
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 13.dp, vertical = 11.dp),
+                        .padding(horizontal = 15.dp, vertical = 13.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.WarningAmber,
                             contentDescription = null,
                             tint = colors.warn,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(22.dp)
                         )
                         val countLabel = if (totalWarnings == 1) "1 toma" else "$totalWarnings tomas"
                         Text(
                             text = "$countLabel sin confirmar",
                             color = colors.text,
-                            fontSize = 12.5.sp,
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
+
+                    Spacer(modifier = Modifier.width(8.dp))
 
                     TomaClaraPillButton(
                         text = "Revisar",
                         onClick = onReviewNextWarning,
                         containerColor = colors.warn,
                         contentColor = Color.White,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        minHeight = 44.dp,
+                        fontSize = 14.sp,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 9.dp)
                     )
                 }
             }
@@ -152,7 +160,7 @@ fun HistoryScreen(
 
         // Monthly Calendar Card (Monday first: L M X J V S D)
         TomaClaraCard {
-            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp)) {
+            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 16.dp)) {
                 // Header: < Month Year >   [Hoy]
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -171,10 +179,10 @@ fun HistoryScreen(
                         Text(
                             text = TimeUtils.formatMonthYear(calendarYear, calendarMonth),
                             color = colors.text,
-                            fontSize = 14.sp,
+                            fontSize = 16.5.sp,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.width(126.dp)
+                            modifier = Modifier.width(142.dp)
                         )
                         CalendarArrowButton(
                             isPrevious = false,
@@ -188,11 +196,13 @@ fun HistoryScreen(
                         onClick = onGoToday,
                         containerColor = colors.tealSoft,
                         contentColor = colors.teal,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        minHeight = 40.dp,
+                        fontSize = 13.5.sp,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                     )
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 // Weekdays header (Monday first)
                 Row(modifier = Modifier.fillMaxWidth()) {
@@ -200,7 +210,7 @@ fun HistoryScreen(
                         Text(
                             text = dayLetter,
                             color = colors.muted,
-                            fontSize = 10.5.sp,
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.weight(1f)
@@ -208,11 +218,11 @@ fun HistoryScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
-                // Month grid cells
+                // Month grid cells (48dp senior-friendly touch height)
                 val firstOfMonth = displayedMonth.atDay(1)
-                val mondayOffset = firstOfMonth.dayOfWeek.value - 1 // Monday = 0 .. Sunday = 6
+                val mondayOffset = firstOfMonth.dayOfWeek.value - 1
                 val daysInMonth = displayedMonth.lengthOfMonth()
                 val totalSlots = mondayOffset + daysInMonth
                 val rowCount = (totalSlots + 6) / 7
@@ -258,9 +268,9 @@ fun HistoryScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 HorizontalDivider(thickness = 1.dp, color = colors.border)
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 // Calendar legend
                 FlowRow(
@@ -280,7 +290,7 @@ fun HistoryScreen(
         Text(
             text = TimeUtils.formatLongSpanishDate(selectedDateKey),
             color = colors.text,
-            fontSize = 15.sp,
+            fontSize = 18.sp,
             fontWeight = FontWeight.Bold
         )
 
@@ -290,15 +300,15 @@ fun HistoryScreen(
                 Text(
                     text = "No hay registros para este día.",
                     color = colors.muted,
-                    fontSize = 12.5.sp,
+                    fontSize = 14.5.sp,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(18.dp)
+                        .padding(22.dp)
                 )
             }
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 selectedDayLogs.forEach { dose ->
                     val effectiveStatus = DoseStatusEvaluator.effectiveStatus(
                         dose = dose,
@@ -330,7 +340,7 @@ private fun CalendarArrowButton(
     val colors = TomaClaraTheme.colors
     Box(
         modifier = Modifier
-            .size(28.dp)
+            .size(36.dp)
             .alpha(if (enabled) 1f else 0.35f)
             .clip(CircleShape)
             .background(colors.subtle)
@@ -339,6 +349,7 @@ private fun CalendarArrowButton(
             .semantics {
                 contentDescription = if (isPrevious) "Mes anterior" else "Mes siguiente"
                 role = Role.Button
+                if (!enabled) disabled()
             },
         contentAlignment = Alignment.Center
     ) {
@@ -346,7 +357,7 @@ private fun CalendarArrowButton(
             imageVector = if (isPrevious) Icons.Rounded.ChevronLeft else Icons.Rounded.ChevronRight,
             contentDescription = null,
             tint = colors.text,
-            modifier = Modifier.size(18.dp)
+            modifier = Modifier.size(22.dp)
         )
     }
 }
@@ -391,21 +402,22 @@ private fun CalendarDayCell(
 
     Column(
         modifier = modifier
-            .height(42.dp)
+            .height(48.dp)
             .alpha(if (isFuture) 0.3f else 1f)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(12.dp))
             .then(if (!isFuture) Modifier.clickable(onClick = onClick) else Modifier)
             .semantics {
                 contentDescription = "Día $dateKey"
                 selected = isSelected
                 role = Role.Button
+                if (isFuture) disabled()
             },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         Box(
             modifier = Modifier
-                .size(28.dp)
+                .size(34.dp)
                 .clip(CircleShape)
                 .background(numBg)
                 .border(1.5.dp, numBorder, CircleShape),
@@ -414,14 +426,17 @@ private fun CalendarDayCell(
             Text(
                 text = dayNumber.toString(),
                 color = numTextColor,
-                fontSize = 12.5.sp,
-                fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.SemiBold
+                style = TextStyle(
+                    fontSize = 14.5.sp,
+                    fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.SemiBold,
+                    fontFeatureSettings = "tnum"
+                )
             )
         }
-        Spacer(modifier = Modifier.height(2.dp))
+        Spacer(modifier = Modifier.height(3.dp))
         Box(
             modifier = Modifier
-                .size(5.dp)
+                .size(6.dp)
                 .clip(CircleShape)
                 .background(dotColor)
         )
@@ -436,18 +451,19 @@ private fun LegendItem(
     val colors = TomaClaraTheme.colors
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp)
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(6.dp)
+                .size(7.dp)
                 .clip(CircleShape)
                 .background(color)
         )
         Text(
             text = label,
             color = colors.muted,
-            fontSize = 10.5.sp
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Medium
         )
     }
 }

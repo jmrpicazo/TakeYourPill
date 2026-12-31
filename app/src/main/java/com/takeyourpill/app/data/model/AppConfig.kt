@@ -25,6 +25,8 @@ data class AppConfig(
     val inicioModoDia: String = "07:30",
     @SerialName("vista_predeterminada")
     val vistaPredeterminada: DefaultView = DefaultView.SPHERE,
+    @SerialName("escala_texto")
+    val escalaTexto: TextScaleMode = TextScaleMode.NORMAL,
     @SerialName("margen_alerta_min")
     val margenAlertaMin: Int = 15,
     @SerialName("posponer_min")

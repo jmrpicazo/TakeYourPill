@@ -108,9 +108,15 @@ class SettingsScreenTest {
 
         // Top controls visible & capture Day snapshot
         composeRule.onNodeWithText("Automático").assertIsDisplayed()
-        composeRule.onNodeWithText("100% local · Sin cuentas ni nube").assertIsDisplayed()
-        composeRule.onNodeWithText("Exportar 2026.csv").assertIsDisplayed()
-        composeRule.onNodeWithText("Crear copia .ZIP").assertIsDisplayed()
+        composeRule.onNodeWithText("Tamaño de texto").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Grande").performClick()
+        composeRule.waitForIdle()
+        assertTrue(repository.config.value.escalaTexto == com.takeyourpill.app.data.model.TextScaleMode.LARGE)
+        composeRule.onNodeWithText("Normal").performClick()
+        composeRule.waitForIdle()
+
+        // Scroll back to top for clean Ajustes Day & Night snapshots
+        composeRule.onNodeWithText("APARIENCIA Y TEMA").performScrollTo().assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/snapshots/ajustes_day.png")
 
         // Switch to Night mode and capture Night snapshot
@@ -122,6 +128,10 @@ class SettingsScreenTest {
         composeRule.onNodeWithText("Automático").performClick()
         composeRule.waitForIdle()
 
+        composeRule.onNodeWithText("100% local · Sin cuentas ni nube").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Exportar 2026.csv").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Crear copia .ZIP").performScrollTo().assertIsDisplayed()
+
         // Scroll to bottom sections (Permissions + JSON viewer) and capture snapshot
         composeRule.onNodeWithText("Copiar JSON").performScrollTo().assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/snapshots/ajustes_bottom_day.png")
@@ -132,9 +142,10 @@ class SettingsScreenTest {
             composeRule.onAllNodesWithText("Copia .ZIP creada localmente").fetchSemanticsNodes().isNotEmpty()
         }
 
-        // Toggle JSON collapse / expand
-        composeRule.onNodeWithText("Ocultar").performScrollTo().performClick()
-        composeRule.onNodeWithText("Mostrar").assertIsDisplayed()
+        // Toggle JSON collapse / expand (scroll bottom first so Ocultar is well above any toast)
+        composeRule.onNodeWithText("Copiar JSON").performScrollTo()
+        composeRule.onNodeWithText("Ocultar").performClick()
+        composeRule.onNodeWithText("Mostrar").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Mostrar").performClick()
         composeRule.onNodeWithText("Copiar JSON").performScrollTo().assertIsDisplayed()
 

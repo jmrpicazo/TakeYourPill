@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -58,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.takeyourpill.app.data.model.AppConfig
 import com.takeyourpill.app.data.model.DefaultView
+import com.takeyourpill.app.data.model.TextScaleMode
 import com.takeyourpill.app.data.model.ThemeMode
 import com.takeyourpill.app.domain.ThemeResolver
 import com.takeyourpill.app.domain.TimeUtils
@@ -76,9 +78,9 @@ private enum class TimePickerTarget {
 }
 
 /**
- * Settings screen per SPEC.md §4.4 & docs/index.html.
+ * Settings screen per SPEC.md §4.4 & Propuesta v2.
  * Strict group ordering:
- * 1. Apariencia y tema
+ * 1. Apariencia y tema (includes Tamaño de texto: Normal | Grande | Muy grande)
  * 2. Copia de seguridad y sincronización
  * 3. Permisos e integración
  * 4. Configuración JSON (config.json)
@@ -95,6 +97,7 @@ fun SettingsScreen(
     onSetNightStart: (String) -> Unit,
     onSetDayStart: (String) -> Unit,
     onSelectDefaultView: (DefaultView) -> Unit,
+    onSelectTextScale: (TextScaleMode) -> Unit,
     onExportCsv: () -> Unit,
     onCreateZipBackup: () -> Unit,
     onRequestRestoreFile: () -> Unit,
@@ -115,16 +118,16 @@ fun SettingsScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(top = 4.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+            .padding(top = 4.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         // =====================================================================
         // 1. APARIENCIA Y TEMA
         // =====================================================================
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SectionLabel(text = "Apariencia y tema")
             TomaClaraCard {
-                Column(modifier = Modifier.padding(14.dp)) {
+                Column(modifier = Modifier.padding(16.dp)) {
                     SegmentedControl(
                         options = listOf(
                             ThemeMode.AUTO to "Automático",
@@ -134,11 +137,11 @@ fun SettingsScreen(
                         selectedOption = config.temaModo,
                         onOptionSelected = onSelectThemeMode
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     Text(
                         text = ThemeResolver.statusSummary(config, currentTimeHhmm),
                         color = colors.teal,
-                        fontSize = 11.5.sp,
+                        fontSize = 13.5.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -150,7 +153,7 @@ fun SettingsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .alpha(autoAlpha)
-                        .padding(horizontal = 14.dp, vertical = 13.dp),
+                        .padding(horizontal = 16.dp, vertical = 15.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -158,15 +161,17 @@ fun SettingsScreen(
                         Text(
                             text = "Inicio de modo noche",
                             color = colors.text,
-                            fontSize = 13.5.sp,
+                            fontSize = 15.5.sp,
                             fontWeight = FontWeight.SemiBold
                         )
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = "Activa el tema oscuro",
                             color = colors.muted,
-                            fontSize = 11.5.sp
+                            fontSize = 13.5.sp
                         )
                     }
+                    Spacer(modifier = Modifier.width(10.dp))
                     TimeChipButton(
                         value = config.inicioModoNoche,
                         contentDescriptionText = "Hora inicio de modo noche",
@@ -180,7 +185,7 @@ fun SettingsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .alpha(autoAlpha)
-                        .padding(horizontal = 14.dp, vertical = 13.dp),
+                        .padding(horizontal = 16.dp, vertical = 15.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -188,15 +193,17 @@ fun SettingsScreen(
                         Text(
                             text = "Inicio de modo día",
                             color = colors.text,
-                            fontSize = 13.5.sp,
+                            fontSize = 15.5.sp,
                             fontWeight = FontWeight.SemiBold
                         )
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = "Vuelve al tema claro",
                             color = colors.muted,
-                            fontSize = 11.5.sp
+                            fontSize = 13.5.sp
                         )
                     }
+                    Spacer(modifier = Modifier.width(10.dp))
                     TimeChipButton(
                         value = config.inicioModoDia,
                         contentDescriptionText = "Hora inicio de modo día",
@@ -209,13 +216,13 @@ fun SettingsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 13.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(horizontal = 16.dp, vertical = 15.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
                         text = "Vista predeterminada",
                         color = colors.text,
-                        fontSize = 13.5.sp,
+                        fontSize = 15.5.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     SegmentedControl(
@@ -226,11 +233,36 @@ fun SettingsScreen(
                         selectedOption = config.vistaPredeterminada,
                         onOptionSelected = onSelectDefaultView
                     )
+                }
+
+                HorizontalDivider(thickness = 1.dp, color = colors.border)
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 15.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Tamaño de texto",
+                        color = colors.text,
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    SegmentedControl(
+                        options = listOf(
+                            TextScaleMode.NORMAL to "Normal",
+                            TextScaleMode.LARGE to "Grande",
+                            TextScaleMode.EXTRA_LARGE to "Muy grande"
+                        ),
+                        selectedOption = config.escalaTexto,
+                        onOptionSelected = onSelectTextScale
+                    )
                     Text(
                         text = "Nota MVP: el cambio automático por sensor de luz y ubicación se añadirá en una iteración futura.",
                         color = colors.muted,
-                        fontSize = 11.5.sp,
-                        lineHeight = 16.sp
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp
                     )
                 }
             }
@@ -239,14 +271,14 @@ fun SettingsScreen(
         // =====================================================================
         // 2. COPIA DE SEGURIDAD Y SINCRONIZACIÓN
         // =====================================================================
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SectionLabel(text = "Copia de seguridad y sincronización")
             TomaClaraCard {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     StatusBadge(
                         text = "100% local · Sin cuentas ni nube",
@@ -262,7 +294,7 @@ fun SettingsScreen(
                                 append(config.ultimaCopia ?: "Sin copias todavía")
                             }
                         },
-                        fontSize = 11.5.sp
+                        fontSize = 13.5.sp
                     )
 
                     Spacer(modifier = Modifier.height(2.dp))
@@ -298,38 +330,40 @@ fun SettingsScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(top = 4.dp),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 color = colors.tealSoft,
                                 border = BorderStroke(1.dp, colors.teal)
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Text(
                                         text = "¿Restaurar desde $pendingRestoreFileName?",
                                         color = colors.text,
-                                        fontSize = 12.5.sp,
+                                        fontSize = 14.5.sp,
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
                                         text = "Esta acción sobrescribirá tus datos locales actuales con la copia seleccionada.",
                                         color = colors.muted,
-                                        fontSize = 11.5.sp,
-                                        lineHeight = 16.sp
+                                        fontSize = 13.5.sp,
+                                        lineHeight = 19.sp
                                     )
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .padding(top = 4.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         TomaClaraPillButton(
                                             text = "Confirmar",
                                             onClick = onConfirmRestore,
                                             containerColor = colors.teal,
                                             contentColor = Color.White,
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+                                            minHeight = 46.dp,
+                                            fontSize = 14.sp,
+                                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp),
                                             modifier = Modifier.weight(1f)
                                         )
                                         TomaClaraPillButton(
@@ -338,7 +372,9 @@ fun SettingsScreen(
                                             containerColor = colors.card,
                                             contentColor = colors.text,
                                             borderColor = colors.border,
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+                                            minHeight = 46.dp,
+                                            fontSize = 14.sp,
+                                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp),
                                             modifier = Modifier.weight(1f)
                                         )
                                     }
@@ -353,7 +389,7 @@ fun SettingsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 13.dp),
+                        .padding(horizontal = 16.dp, vertical = 15.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -361,13 +397,14 @@ fun SettingsScreen(
                         Text(
                             text = "Sincronización en la nube",
                             color = colors.text,
-                            fontSize = 13.5.sp,
+                            fontSize = 15.5.sp,
                             fontWeight = FontWeight.SemiBold
                         )
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = "No disponible en MVP (solo almacenamiento local)",
                             color = colors.muted,
-                            fontSize = 11.5.sp
+                            fontSize = 13.5.sp
                         )
                     }
                     Spacer(modifier = Modifier.width(12.dp))
@@ -384,7 +421,7 @@ fun SettingsScreen(
         // =====================================================================
         // 3. PERMISOS E INTEGRACIÓN
         // =====================================================================
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SectionLabel(text = "Permisos e integración")
             TomaClaraCard {
                 PermissionSwitchRow(
@@ -410,7 +447,7 @@ fun SettingsScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 14.dp, end = 14.dp, bottom = 14.dp)
+                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
                 ) {
                     TomaClaraPillButton(
                         text = "Volver a ver introducción (Onboarding)",
@@ -418,8 +455,10 @@ fun SettingsScreen(
                         containerColor = colors.card,
                         contentColor = colors.text,
                         borderColor = colors.border,
-                        cornerRadius = 12.dp,
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        cornerRadius = 14.dp,
+                        minHeight = 48.dp,
+                        fontSize = 14.5.sp,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -429,7 +468,7 @@ fun SettingsScreen(
         // =====================================================================
         // 4. CONFIGURACIÓN JSON (config.json)
         // =====================================================================
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -439,45 +478,47 @@ fun SettingsScreen(
                 Text(
                     text = if (showJson) "Ocultar" else "Mostrar",
                     color = colors.teal,
-                    fontSize = 11.5.sp,
+                    fontSize = 13.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(8.dp))
                         .clickable(role = Role.Button) { showJson = !showJson }
-                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
                 )
             }
 
             TomaClaraCard {
-                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                     if (showJson) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(max = 220.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .heightIn(max = 240.dp)
+                                .clip(RoundedCornerShape(14.dp))
                                 .background(colors.subtle)
-                                .border(1.dp, colors.border, RoundedCornerShape(12.dp))
+                                .border(1.dp, colors.border, RoundedCornerShape(14.dp))
                                 .verticalScroll(rememberScrollState())
                                 .horizontalScroll(rememberScrollState())
-                                .padding(12.dp)
+                                .padding(14.dp)
                         ) {
                             Text(
                                 text = configJsonText,
                                 color = colors.text,
                                 fontFamily = FontFamily.Monospace,
-                                fontSize = 11.sp,
-                                lineHeight = 16.sp
+                                fontSize = 12.sp,
+                                lineHeight = 18.sp
                             )
                         }
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
                         TomaClaraPillButton(
                             text = "Copiar JSON",
                             onClick = { onCopyJson(configJsonText) },
                             containerColor = colors.tealSoft,
                             contentColor = colors.teal,
-                            cornerRadius = 12.dp,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            cornerRadius = 14.dp,
+                            minHeight = 48.dp,
+                            fontSize = 14.5.sp,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             leadingIcon = Icons.Outlined.ContentCopy,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -485,7 +526,7 @@ fun SettingsScreen(
                         Text(
                             text = "Pulsa “Mostrar” para inspeccionar el archivo en vivo.",
                             color = colors.muted,
-                            fontSize = 11.5.sp
+                            fontSize = 13.5.sp
                         )
                     }
                 }
@@ -516,7 +557,7 @@ fun SettingsScreen(
                     } else {
                         "Inicio de modo día"
                     },
-                    fontSize = 16.sp,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.Bold
                 )
             },
@@ -535,12 +576,12 @@ fun SettingsScreen(
                         activePicker = null
                     }
                 ) {
-                    Text("Aceptar")
+                    Text("Aceptar", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { activePicker = null }) {
-                    Text("Cancelar")
+                    Text("Cancelar", fontSize = 15.sp)
                 }
             }
         )
@@ -556,26 +597,30 @@ private fun TimeChipButton(
     val colors = TomaClaraTheme.colors
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier.heightIn(min = 42.dp),
+        shape = RoundedCornerShape(12.dp),
         color = colors.subtle,
         border = BorderStroke(1.dp, colors.border)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             Text(
                 text = value,
                 color = colors.text,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold
+                style = TextStyle(
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = "tnum"
+                )
             )
             Icon(
                 imageVector = Icons.Outlined.AccessTime,
                 contentDescription = contentDescriptionText,
                 tint = colors.muted,
-                modifier = Modifier.size(15.dp)
+                modifier = Modifier.size(18.dp)
             )
         }
     }
@@ -592,28 +637,30 @@ private fun SettingsActionButton(
 ) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 50.dp),
+        shape = RoundedCornerShape(14.dp),
         color = containerColor,
         border = borderColor?.let { BorderStroke(1.dp, it) }
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 11.dp),
+                .padding(horizontal = 16.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = contentColor,
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier.size(20.dp)
             )
             Text(
                 text = text,
                 color = contentColor,
-                fontSize = 12.5.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold
             )
         }
@@ -631,7 +678,7 @@ private fun PermissionSwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 13.dp),
+            .padding(horizontal = 16.dp, vertical = 15.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -639,13 +686,14 @@ private fun PermissionSwitchRow(
             Text(
                 text = title,
                 color = colors.text,
-                fontSize = 13.5.sp,
+                fontSize = 15.5.sp,
                 fontWeight = FontWeight.SemiBold
             )
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = subtitle,
                 color = colors.muted,
-                fontSize = 11.5.sp
+                fontSize = 13.5.sp
             )
         }
         Spacer(modifier = Modifier.width(12.dp))

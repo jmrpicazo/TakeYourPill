@@ -40,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -70,10 +71,10 @@ fun OnboardingOverlay(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(colors.bg)
+            .background(Brush.verticalGradient(listOf(colors.bg, colors.bgBottom)))
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(20.dp)
+            .padding(22.dp)
     ) {
         // Top progress bar + counter + Omitir
         Row(
@@ -81,10 +82,10 @@ fun OnboardingOverlay(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 (1..4).forEach { index ->
                     val width by animateDpAsState(
-                        targetValue = if (index == step) 32.dp else 18.dp,
+                        targetValue = if (index == step) 36.dp else 20.dp,
                         animationSpec = tween(200),
                         label = "obDotWidth"
                     )
@@ -99,7 +100,7 @@ fun OnboardingOverlay(
                     )
                     Box(
                         modifier = Modifier
-                            .height(6.dp)
+                            .height(7.dp)
                             .width(width)
                             .clip(CircleShape)
                             .background(dotColor)
@@ -110,19 +111,19 @@ fun OnboardingOverlay(
             Text(
                 text = "$step/4",
                 color = colors.muted,
-                fontSize = 11.5.sp,
+                fontSize = 13.5.sp,
                 fontWeight = FontWeight.Bold
             )
 
             Text(
                 text = "Omitir",
                 color = colors.muted,
-                fontSize = 12.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(10.dp))
                     .clickable(onClick = onSkip)
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
             )
         }
 
@@ -159,10 +160,10 @@ fun OnboardingOverlay(
             }
         }
 
-        // Bottom navigation actions
+        // Bottom navigation actions (52dp senior-friendly buttons)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (step > 1) {
                 TomaClaraPillButton(
@@ -171,7 +172,9 @@ fun OnboardingOverlay(
                     containerColor = colors.card,
                     contentColor = colors.text,
                     borderColor = colors.border,
-                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp)
+                    minHeight = 52.dp,
+                    fontSize = 16.sp,
+                    contentPadding = PaddingValues(horizontal = 22.dp, vertical = 14.dp)
                 )
             }
             TomaClaraPillButton(
@@ -179,7 +182,10 @@ fun OnboardingOverlay(
                 onClick = if (step < 4) onNext else onFinish,
                 containerColor = colors.teal,
                 contentColor = Color.White,
-                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+                minHeight = 52.dp,
+                fontSize = 16.sp,
+                elevation = 3.dp,
+                contentPadding = PaddingValues(horizontal = 22.dp, vertical = 14.dp),
                 modifier = Modifier.weight(1f)
             )
         }
@@ -192,8 +198,8 @@ private fun OnboardingStepWelcome() {
     Column(modifier = Modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
-                .size(56.dp)
-                .clip(RoundedCornerShape(18.dp))
+                .size(68.dp)
+                .clip(RoundedCornerShape(22.dp))
                 .background(colors.tealSoft),
             contentAlignment = Alignment.Center
         ) {
@@ -201,23 +207,24 @@ private fun OnboardingStepWelcome() {
                 imageVector = Icons.Outlined.VerifiedUser,
                 contentDescription = null,
                 tint = colors.teal,
-                modifier = Modifier.size(26.dp)
+                modifier = Modifier.size(32.dp)
             )
         }
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(22.dp))
         Text(
             text = "Bienvenido a TomaClara",
             color = colors.text,
-            fontSize = 24.sp,
+            fontSize = 28.sp,
             fontWeight = FontWeight.Bold,
-            letterSpacing = (-0.4).sp
+            letterSpacing = (-0.5).sp,
+            lineHeight = 34.sp
         )
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = "Tu seguimiento de medicación es 100% local. Sin cuentas, sin nube y sin rastreo: tus datos nunca salen de tu teléfono.",
             color = colors.muted,
-            fontSize = 14.sp,
-            lineHeight = 21.sp
+            fontSize = 16.sp,
+            lineHeight = 24.sp
         )
     }
 }
@@ -233,23 +240,23 @@ private fun OnboardingStepPermissions(
         Text(
             text = "Permisos esenciales",
             color = colors.text,
-            fontSize = 23.sp,
+            fontSize = 27.sp,
             fontWeight = FontWeight.Bold,
-            letterSpacing = (-0.4).sp
+            letterSpacing = (-0.5).sp
         )
         Spacer(modifier = Modifier.height(10.dp))
         Text(
             text = "Activa lo necesario para recibir avisos puntuales. No pedimos ubicación.",
             color = colors.muted,
-            fontSize = 13.5.sp,
-            lineHeight = 20.sp
+            fontSize = 15.5.sp,
+            lineHeight = 23.sp
         )
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(18.dp))
         TomaClaraCard {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 13.dp),
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -257,13 +264,14 @@ private fun OnboardingStepPermissions(
                     Text(
                         text = "Notificaciones",
                         color = colors.text,
-                        fontSize = 13.5.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = "Recordatorios de toma",
                         color = colors.muted,
-                        fontSize = 11.5.sp
+                        fontSize = 13.5.sp
                     )
                 }
                 TomaClaraSwitch(
@@ -276,7 +284,7 @@ private fun OnboardingStepPermissions(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 13.dp),
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -284,13 +292,14 @@ private fun OnboardingStepPermissions(
                     Text(
                         text = "Segundo plano",
                         color = colors.text,
-                        fontSize = 13.5.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = "Alertas siempre a tiempo",
                         color = colors.muted,
-                        fontSize = 11.5.sp
+                        fontSize = 13.5.sp
                     )
                 }
                 TomaClaraSwitch(
@@ -313,18 +322,18 @@ private fun OnboardingStepInitialData(
         Text(
             text = "Carga inicial",
             color = colors.text,
-            fontSize = 23.sp,
+            fontSize = 27.sp,
             fontWeight = FontWeight.Bold,
-            letterSpacing = (-0.4).sp
+            letterSpacing = (-0.5).sp
         )
         Spacer(modifier = Modifier.height(10.dp))
         Text(
             text = "Elige cómo prefieres empezar:",
             color = colors.muted,
-            fontSize = 13.5.sp
+            fontSize = 15.5.sp
         )
-        Spacer(modifier = Modifier.height(16.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Spacer(modifier = Modifier.height(18.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             OnboardingChoiceCard(
                 title = "Usar datos de ejemplo",
                 subtitle = "4 tratamientos e historial de prueba",
@@ -352,25 +361,26 @@ private fun OnboardingChoiceCard(
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(22.dp),
         color = if (selected) colors.tealSoft else colors.card,
         border = BorderStroke(
-            width = if (selected) 1.5.dp else 1.dp,
+            width = if (selected) 2.dp else 1.dp,
             color = if (selected) colors.teal else colors.border
-        )
+        ),
+        shadowElevation = if (selected) 2.dp else 1.dp
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(18.dp)) {
             Text(
                 text = title,
                 color = colors.text,
-                fontSize = 13.5.sp,
-                fontWeight = FontWeight.SemiBold
+                fontSize = 16.5.sp,
+                fontWeight = FontWeight.Bold
             )
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = subtitle,
                 color = colors.muted,
-                fontSize = 11.5.sp
+                fontSize = 14.sp
             )
         }
     }
@@ -382,8 +392,8 @@ private fun OnboardingStepDone() {
     Column(modifier = Modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
-                .size(56.dp)
-                .clip(RoundedCornerShape(18.dp))
+                .size(68.dp)
+                .clip(RoundedCornerShape(22.dp))
                 .background(colors.greenSoft),
             contentAlignment = Alignment.Center
         ) {
@@ -391,23 +401,23 @@ private fun OnboardingStepDone() {
                 imageVector = Icons.Outlined.Check,
                 contentDescription = null,
                 tint = colors.green,
-                modifier = Modifier.size(28.dp)
+                modifier = Modifier.size(34.dp)
             )
         }
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(22.dp))
         Text(
             text = "¡Todo listo!",
             color = colors.text,
-            fontSize = 24.sp,
+            fontSize = 28.sp,
             fontWeight = FontWeight.Bold,
-            letterSpacing = (-0.4).sp
+            letterSpacing = (-0.5).sp
         )
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = "Ya puedes registrar tus tomas desde la esfera diaria, revisar el calendario en Historial y gestionar tus copias desde Ajustes.",
             color = colors.muted,
-            fontSize = 14.sp,
-            lineHeight = 21.sp
+            fontSize = 16.sp,
+            lineHeight = 24.sp
         )
     }
 }
