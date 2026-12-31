@@ -108,13 +108,13 @@ class OnboardingAndShellTest {
 
         // Navigate through tabs and Settings + Back
         composeRule.onNodeWithText("Botiquín").performClick()
-        composeRule.onNodeWithText("4 tratamientos activos").assertIsDisplayed()
+        composeRule.onNodeWithText("+ Añadir medicamento").assertIsDisplayed()
 
         composeRule.onNodeWithContentDescription("Ajustes").performClick()
         composeRule.onNodeWithText("Privacidad 100% local").assertIsDisplayed()
 
         composeRule.onNodeWithContentDescription("Volver").performClick()
-        composeRule.onNodeWithText("4 tratamientos activos").assertIsDisplayed()
+        composeRule.onNodeWithText("+ Añadir medicamento").assertIsDisplayed()
     }
 
     @Test

@@ -21,10 +21,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.takeyourpill.app.ui.cabinet.CabinetScreen
 import com.takeyourpill.app.ui.components.AppBottomNavBar
 import com.takeyourpill.app.ui.components.AppTopHeader
 import com.takeyourpill.app.ui.components.TomaClaraCard
 import com.takeyourpill.app.ui.components.TomaClaraToastBanner
+import com.takeyourpill.app.ui.history.HistoryScreen
 import com.takeyourpill.app.ui.onboarding.OnboardingOverlay
 import com.takeyourpill.app.ui.theme.TomaClaraTheme
 import com.takeyourpill.app.ui.today.TodayScreen
@@ -81,13 +83,32 @@ fun TakeYourPillApp(
                                 onOmitDose = viewModel::omitDose,
                                 onReviewTodayWarnings = viewModel::goToTodayHistory
                             )
-                            AppTab.BOTIQUIN -> PlaceholderTabContent(
-                                title = "Botiquín",
-                                subtitle = "${state.treatments.size} tratamientos activos"
+                            AppTab.BOTIQUIN -> CabinetScreen(
+                                treatments = state.treatments,
+                                showAddForm = state.showAddMedForm,
+                                onToggleAddForm = viewModel::toggleAddMedForm,
+                                onAddTreatment = viewModel::addTreatment,
+                                onToggleTreatmentActive = viewModel::toggleTreatmentActive,
+                                onDeleteTreatment = viewModel::deleteTreatment
                             )
-                            AppTab.HISTORIAL -> PlaceholderTabContent(
-                                title = "Historial",
-                                subtitle = "${state.totalWarnings} alertas sin confirmar"
+                            AppTab.HISTORIAL -> HistoryScreen(
+                                allDoseLogs = state.allDoseLogs,
+                                totalWarnings = state.totalWarnings,
+                                todayKey = state.todayKey,
+                                currentTimeHhmm = state.currentTimeHhmm,
+                                graceMinutes = state.config.margenAlertaMin,
+                                selectedDateKey = state.selectedDateKey,
+                                calendarYear = state.calendarYear,
+                                calendarMonth = state.calendarMonth,
+                                highlightDoseId = state.highlightDoseId,
+                                onReviewNextWarning = viewModel::reviewNextWarning,
+                                onPrevMonth = viewModel::calendarPrevMonth,
+                                onNextMonth = viewModel::calendarNextMonth,
+                                onGoToday = viewModel::calendarGoToday,
+                                onSelectDate = viewModel::selectHistoryDate,
+                                onConfirmDose = viewModel::confirmDose,
+                                onMarkLate = viewModel::markDoseLate,
+                                onIgnoreWarning = viewModel::ignoreWarning
                             )
                             AppTab.AJUSTES -> PlaceholderTabContent(
                                 title = "Ajustes",
