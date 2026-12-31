@@ -13,7 +13,7 @@
 
     <shortcut
         android:enabled="true"
-        android:icon="@drawable/ic_launcher_foreground"
+        android:icon="@mipmap/ic_launcher"
         android:shortcutId="voice_log_dose"
         android:shortcutLongLabel="@string/shortcut_log_dose_long"
         android:shortcutShortLabel="@string/shortcut_log_dose_short">
