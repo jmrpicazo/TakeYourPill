@@ -1,6 +1,7 @@
 package com.takeyourpill.app.ui.cabinet
 
 import android.annotation.SuppressLint
+import androidx.activity.compose.BackHandler
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -43,7 +44,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -74,18 +74,21 @@ fun BarcodeScannerOverlay(
     onFallbackManualSearch: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val colors = TomaClaraTheme.colors
 
+    BackHandler(onBack = onDismiss)
+
     var torchEnabled by remember { mutableStateOf(false) }
     var cameraRef by remember { mutableStateOf<Camera?>(null) }
+    var cameraProviderRef by remember { mutableStateOf<ProcessCameraProvider?>(null) }
     var statusHint by remember {
         mutableStateOf("Apunta al código de barras (847000) o DataMatrix 2D de la caja")
     }
     var cameraError by remember { mutableStateOf<String?>(null) }
 
     val handledOnce = remember { AtomicBoolean(false) }
+    val isDisposed = remember { AtomicBoolean(false) }
     val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
     val barcodeScanner = remember {
         val options = BarcodeScannerOptions.Builder()
@@ -96,7 +99,11 @@ fun BarcodeScannerOverlay(
 
     DisposableEffect(Unit) {
         onDispose {
+            isDisposed.set(true)
             runCatching { cameraRef?.cameraControl?.enableTorch(false) }
+            runCatching { cameraProviderRef?.unbindAll() }
+            cameraRef = null
+            cameraProviderRef = null
             runCatching { barcodeScanner.close() }
             runCatching { analysisExecutor.shutdown() }
         }
@@ -117,8 +124,11 @@ fun BarcodeScannerOverlay(
                 val cameraProviderFuture = ProcessCameraProvider.getInstance(viewContext)
                 cameraProviderFuture.addListener(
                     {
+                        if (isDisposed.get()) return@addListener
                         runCatching {
                             val cameraProvider = cameraProviderFuture.get()
+                            if (isDisposed.get()) return@addListener
+                            cameraProviderRef = cameraProvider
                             val preview = Preview.Builder().build().also {
                                 it.surfaceProvider = previewView.surfaceProvider
                             }
@@ -127,7 +137,7 @@ fun BarcodeScannerOverlay(
                                 .build()
 
                             analysis.setAnalyzer(analysisExecutor) { imageProxy ->
-                                if (handledOnce.get()) {
+                                if (handledOnce.get() || isDisposed.get()) {
                                     imageProxy.close()
                                     return@setAnalyzer
                                 }
@@ -142,7 +152,7 @@ fun BarcodeScannerOverlay(
                                 )
                                 barcodeScanner.process(inputImage)
                                     .addOnSuccessListener { barcodes ->
-                                        if (handledOnce.get()) return@addOnSuccessListener
+                                        if (handledOnce.get() || isDisposed.get()) return@addOnSuccessListener
                                         var sawAny = false
                                         for (barcode in barcodes) {
                                             val raw = barcode.rawValue?.trim().orEmpty()
@@ -151,14 +161,18 @@ fun BarcodeScannerOverlay(
                                             val parsed = SpanishBarcodeParser.parseScannedBarcode(raw)
                                             if (parsed != null && handledOnce.compareAndSet(false, true)) {
                                                 ContextCompat.getMainExecutor(viewContext).execute {
-                                                    onBarcodeScanned(parsed)
+                                                    if (!isDisposed.get()) {
+                                                        onBarcodeScanned(parsed)
+                                                    }
                                                 }
                                                 return@addOnSuccessListener
                                             }
                                         }
-                                        if (sawAny) {
+                                        if (sawAny && !isDisposed.get()) {
                                             ContextCompat.getMainExecutor(viewContext).execute {
-                                                statusHint = "Código detectado, pero no corresponde a un envase español (847000 o DataMatrix)."
+                                                if (!isDisposed.get()) {
+                                                    statusHint = "Código detectado, pero no corresponde a un envase español (847000 o DataMatrix)."
+                                                }
                                             }
                                         }
                                     }
@@ -175,7 +189,9 @@ fun BarcodeScannerOverlay(
                                 analysis
                             )
                         }.onFailure {
-                            cameraError = "No se pudo iniciar la cámara en este dispositivo."
+                            if (!isDisposed.get()) {
+                                cameraError = "No se pudo iniciar la cámara en este dispositivo."
+                            }
                         }
                     },
                     ContextCompat.getMainExecutor(viewContext)

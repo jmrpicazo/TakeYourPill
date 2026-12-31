@@ -391,7 +391,7 @@ class CimaApiClient(
         val trimmed = rawUrl.trim()
         if (trimmed.isEmpty()) return null
         val normalized = if (trimmed.startsWith("http://cima.aemps.es/", ignoreCase = true)) {
-            "https://" + trimmed.removePrefix("http://")
+            "https://" + trimmed.substring("http://".length)
         } else {
             trimmed
         }
