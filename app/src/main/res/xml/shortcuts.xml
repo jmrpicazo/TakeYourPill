@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <capability android:name="actions.intent.CREATE_THING">
+        <intent
+            android:action="com.takeyourpill.app.action.VOICE_LOG_DOSE"
+            android:targetClass="com.takeyourpill.app.MainActivity"
+            android:targetPackage="com.takeyourpill.app">
+            <parameter
+                android:name="thing.name"
+                android:key="medication_query" />
+        </intent>
+    </capability>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_launcher_foreground"
+        android:shortcutId="voice_log_dose"
+        android:shortcutLongLabel="@string/shortcut_log_dose_long"
+        android:shortcutShortLabel="@string/shortcut_log_dose_short">
+        <intent
+            android:action="com.takeyourpill.app.action.VOICE_LOG_DOSE"
+            android:targetClass="com.takeyourpill.app.MainActivity"
+            android:targetPackage="com.takeyourpill.app" />
+        <capability-binding android:key="actions.intent.CREATE_THING" />
+    </shortcut>
+</shortcuts>

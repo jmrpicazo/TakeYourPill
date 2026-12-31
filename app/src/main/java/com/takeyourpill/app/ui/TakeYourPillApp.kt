@@ -5,23 +5,36 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.takeyourpill.app.ui.cabinet.CabinetScreen
 import com.takeyourpill.app.ui.components.AppBottomNavBar
 import com.takeyourpill.app.ui.components.AppTopHeader
+import com.takeyourpill.app.ui.components.TomaClaraPillButton
 import com.takeyourpill.app.ui.components.TomaClaraToastBanner
 import com.takeyourpill.app.ui.history.HistoryScreen
 import com.takeyourpill.app.ui.onboarding.OnboardingOverlay
@@ -35,6 +48,7 @@ fun TakeYourPillApp(
     onLaunchCsvExport: ((suggestedFileName: String) -> Unit)? = null,
     onLaunchZipExport: ((suggestedFileName: String) -> Unit)? = null,
     onLaunchRestorePicker: (() -> Unit)? = null,
+    onRequestNotificationPermission: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -141,7 +155,10 @@ fun TakeYourPillApp(
                                 },
                                 onConfirmRestore = viewModel::confirmPendingRestore,
                                 onCancelRestore = viewModel::cancelPendingRestore,
-                                onToggleNotifications = viewModel::setNotificationsEnabled,
+                                onToggleNotifications = { enabled ->
+                                    if (enabled) onRequestNotificationPermission?.invoke()
+                                    viewModel.setNotificationsEnabled(enabled)
+                                },
                                 onToggleBackground = viewModel::setBackgroundEnabled,
                                 onToggleAppActions = viewModel::setAppActionsEnabled,
                                 onOpenOnboarding = viewModel::openOnboarding,
@@ -175,7 +192,10 @@ fun TakeYourPillApp(
                     step = state.onboardingStep,
                     permissions = state.config.permisos,
                     dataChoice = state.onboardingChoice,
-                    onToggleNotifications = viewModel::setNotificationsEnabled,
+                    onToggleNotifications = { enabled ->
+                        if (enabled) onRequestNotificationPermission?.invoke()
+                        viewModel.setNotificationsEnabled(enabled)
+                    },
                     onToggleBackground = viewModel::setBackgroundEnabled,
                     onSelectDataChoice = viewModel::setOnboardingChoice,
                     onPrev = viewModel::onboardingPrev,
@@ -183,6 +203,100 @@ fun TakeYourPillApp(
                     onSkip = viewModel::skipOnboarding,
                     onFinish = viewModel::finishOnboarding
                 )
+            }
+
+            // Voice App Actions disambiguation or early confirmation dialog (SPEC.md §5)
+            when (val dialog = state.voiceDialog) {
+                is VoiceDialogState.Disambiguation -> {
+                    AlertDialog(
+                        onDismissRequest = viewModel::dismissVoiceDialog,
+                        containerColor = colors.card,
+                        title = {
+                            Text(
+                                text = "Registrar toma por voz",
+                                color = colors.text,
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    text = dialog.prompt,
+                                    color = colors.muted,
+                                    fontSize = 13.sp
+                                )
+                                dialog.candidates.forEach { candidate ->
+                                    Surface(
+                                        onClick = { viewModel.confirmVoiceSelectedDose(candidate) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = colors.subtle,
+                                        border = BorderStroke(1.dp, colors.border)
+                                    ) {
+                                        Column(modifier = Modifier.padding(12.dp)) {
+                                            Text(
+                                                text = "${candidate.treatmentName} · ${candidate.scheduledTime}",
+                                                color = colors.text,
+                                                fontSize = 13.5.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Text(
+                                                text = candidate.dose,
+                                                color = colors.muted,
+                                                fontSize = 11.5.sp
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        confirmButton = {},
+                        dismissButton = {
+                            TextButton(onClick = viewModel::dismissVoiceDialog) {
+                                Text("Cancelar", color = colors.muted)
+                            }
+                        }
+                    )
+                }
+
+                is VoiceDialogState.EarlyConfirmation -> {
+                    AlertDialog(
+                        onDismissRequest = viewModel::dismissVoiceDialog,
+                        containerColor = colors.card,
+                        title = {
+                            Text(
+                                text = "¿Adelantar toma?",
+                                color = colors.text,
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        },
+                        text = {
+                            Text(
+                                text = dialog.prompt,
+                                color = colors.muted,
+                                fontSize = 13.sp
+                            )
+                        },
+                        confirmButton = {
+                            TomaClaraPillButton(
+                                text = "Confirmar toma",
+                                onClick = { viewModel.confirmVoiceSelectedDose(dialog.dose) },
+                                containerColor = colors.teal,
+                                contentColor = Color.White,
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                            )
+                        },
+                        dismissButton = {
+                            TextButton(onClick = viewModel::dismissVoiceDialog) {
+                                Text("Cancelar", color = colors.muted)
+                            }
+                        }
+                    )
+                }
+
+                null -> Unit
             }
         }
     }

@@ -109,26 +109,26 @@ class BackupManager(
     suspend fun exportAnnualCsvToStream(
         outputStream: OutputStream,
         year: Int = clockProvider.todayDate().year
-    ): BackupResult {
-        val fileName = "$year.csv"
-        val bytes = buildAnnualCsv(year).toByteArray(Charsets.UTF_8)
-        outputStream.use { it.write(bytes) }
-        repository.recordBackup(BackupType.CSV, fileName, "OK")
-        return BackupResult(fileName = fileName, byteCount = bytes.size)
+    ): BackupResult = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        outputStream.use { out ->
+            val fileName = "$year.csv"
+            val bytes = buildAnnualCsv(year).toByteArray(Charsets.UTF_8)
+            out.write(bytes)
+            repository.recordBackup(BackupType.CSV, fileName, "OK")
+            BackupResult(fileName = fileName, byteCount = bytes.size)
+        }
     }
 
     suspend fun exportAnnualCsvLocally(
         year: Int = clockProvider.todayDate().year
-    ): File {
+    ): File = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         localBackupsDir.mkdirs()
         val file = File(localBackupsDir, "$year.csv")
-        file.outputStream().use { out ->
-            exportAnnualCsvToStream(out, year)
-        }
-        return file
+        exportAnnualCsvToStream(file.outputStream(), year)
+        file
     }
 
-    suspend fun buildZipBackupBytes(): ByteArray {
+    suspend fun buildZipBackupBytes(): ByteArray = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         val year = clockProvider.todayDate().year
         val snapshot = DatabaseBackupSnapshot(
             exportedAtMillis = clockProvider.nowEpochMillis(),
@@ -186,44 +186,46 @@ class BackupManager(
             zos.write(csvBytes)
             zos.closeEntry()
         }
-        return baos.toByteArray()
+        baos.toByteArray()
     }
 
     suspend fun exportZipToStream(
         outputStream: OutputStream,
         fileName: String = defaultZipFileName()
-    ): BackupResult {
-        val bytes = buildZipBackupBytes()
-        outputStream.use { it.write(bytes) }
-        val stamp = "Hoy, ${clockProvider.currentTimeHhmm()}"
-        repository.updateConfig { it.copy(ultimaCopia = stamp) }
-        repository.recordBackup(BackupType.ZIP, fileName, "OK")
-        return BackupResult(fileName = fileName, byteCount = bytes.size)
+    ): BackupResult = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        outputStream.use { out ->
+            val bytes = buildZipBackupBytes()
+            out.write(bytes)
+            val stamp = "Hoy, ${clockProvider.currentTimeHhmm()}"
+            repository.updateConfig { it.copy(ultimaCopia = stamp) }
+            repository.recordBackup(BackupType.ZIP, fileName, "OK")
+            BackupResult(fileName = fileName, byteCount = bytes.size)
+        }
     }
 
-    suspend fun createLocalZipBackup(): File {
+    suspend fun createLocalZipBackup(): File = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         localBackupsDir.mkdirs()
         val fileName = defaultZipFileName()
         val file = File(localBackupsDir, fileName)
-        file.outputStream().use { out ->
-            exportZipToStream(out, fileName)
-        }
-        return file
+        exportZipToStream(file.outputStream(), fileName)
+        file
     }
 
     suspend fun restoreFromStream(
         inputStream: InputStream,
         fileName: String
-    ): Result<String> = runCatching {
-        val rawBytes = inputStream.use { it.readBytes() }
-        val lower = fileName.lowercase()
-        when {
-            lower.endsWith(".zip") -> restoreFromZipBytes(rawBytes, fileName)
-            lower.endsWith(".json") -> restoreFromJsonBytes(rawBytes, fileName)
-            lower.endsWith(".csv") -> restoreFromCsvBytes(rawBytes, fileName)
-            else -> throw IllegalArgumentException("Formato no compatible: $fileName")
+    ): Result<String> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        runCatching {
+            val rawBytes = inputStream.use { it.readBytes() }
+            val lower = fileName.lowercase()
+            when {
+                lower.endsWith(".zip") -> restoreFromZipBytes(rawBytes, fileName)
+                lower.endsWith(".json") -> restoreFromJsonBytes(rawBytes, fileName)
+                lower.endsWith(".csv") -> restoreFromCsvBytes(rawBytes, fileName)
+                else -> throw IllegalArgumentException("Formato no compatible: $fileName")
+            }
+            fileName
         }
-        fileName
     }
 
     private suspend fun restoreFromZipBytes(bytes: ByteArray, fileName: String) {

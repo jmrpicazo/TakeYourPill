@@ -17,11 +17,49 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:theme="@style/Theme.TakeYourPill">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+
+            <!-- Android App Actions / Voice intent -->
+            <intent-filter>
+                <action android:name="com.takeyourpill.app.action.VOICE_LOG_DOSE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="voice"
+                    android:pathPrefix="/log-dose"
+                    android:scheme="takeyourpill" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
+
+        <receiver
+            android:name=".notifications.DoseActionReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.takeyourpill.app.action.CONFIRM_DOSE" />
+                <action android:name="com.takeyourpill.app.action.POSTPONE_DOSE" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".notifications.BootCompletedReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>
