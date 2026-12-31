@@ -4,6 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.takeyourpill.app.data.backup.BackupManager
+import com.takeyourpill.app.data.cima.CimaApiClient
+import com.takeyourpill.app.data.cima.CimaMedicationResult
+import com.takeyourpill.app.data.cima.CimaRepository
+import com.takeyourpill.app.data.cima.CimaResult
+import com.takeyourpill.app.data.cima.SpanishBarcodeParser
 import com.takeyourpill.app.data.local.entity.DoseLogEntity
 import com.takeyourpill.app.data.local.entity.TreatmentWithSchedules
 import com.takeyourpill.app.data.model.AppConfig
@@ -16,15 +21,18 @@ import com.takeyourpill.app.domain.ThemeResolver
 import com.takeyourpill.app.domain.TimeUtils
 import com.takeyourpill.app.voice.VoiceActionOutcome
 import com.takeyourpill.app.voice.VoiceDoseHandler
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.io.OutputStream
 
@@ -130,17 +138,34 @@ data class MainUiState(
     val toast: ToastState? = null
 )
 
+data class CimaUiState(
+    val isLoading: Boolean = false,
+    val results: List<CimaMedicationResult> = emptyList(),
+    val error: String? = null,
+    val autofillEventId: Long = 0L,
+    val autofilledMedication: CimaMedicationResult? = null,
+    val photoThumbnails: Map<String, ByteArray> = emptyMap(),
+    val loadingPhotoUrls: Set<String> = emptySet()
+)
+
 class MainViewModel(
     private val repository: TakeYourPillRepository,
     private val clockProvider: ClockProvider,
     private val backupManager: BackupManager? = null,
     private val voiceDoseHandler: VoiceDoseHandler = VoiceDoseHandler(repository, clockProvider),
+    private val cimaRepository: CimaRepository = CimaApiClient(),
+    private val saveImageBytes: ((ByteArray) -> String?)? = null,
     private val onPermissionsUpdated: ((AppConfig) -> Unit)? = null,
     private val onDoseLogged: (() -> Unit)? = null
 ) : ViewModel() {
 
     private val navState = MutableStateFlow(NavUiState())
+    private val _cimaState = MutableStateFlow(CimaUiState())
+    val cimaState: StateFlow<CimaUiState> = _cimaState.asStateFlow()
+
     private var toastJob: Job? = null
+    private var cimaLookupJob: Job? = null
+    private val cimaPhotoJobs = mutableListOf<Job>()
 
     val uiState: StateFlow<MainUiState> = combine(
         repository.config,
@@ -428,6 +453,7 @@ class MainViewModel(
     }
 
     fun toggleAddMedForm() {
+        clearCimaState()
         navState.update { current ->
             val opening = !current.showAddMedForm || current.editingTreatmentId != null
             current.copy(
@@ -438,6 +464,7 @@ class MainViewModel(
     }
 
     fun startEditTreatment(treatmentId: Long) {
+        clearCimaState()
         navState.update {
             it.copy(
                 showAddMedForm = true,
@@ -447,11 +474,142 @@ class MainViewModel(
     }
 
     fun closeTreatmentForm() {
+        clearCimaState()
         navState.update {
             it.copy(
                 showAddMedForm = false,
                 editingTreatmentId = null
             )
+        }
+    }
+
+    fun clearCimaState() {
+        cimaLookupJob?.cancel()
+        cimaLookupJob = null
+        cimaPhotoJobs.forEach { it.cancel() }
+        cimaPhotoJobs.clear()
+        _cimaState.value = CimaUiState()
+    }
+
+    fun searchCima(query: String) {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) {
+            _cimaState.update { it.copy(error = "Escribe un nombre o Código Nacional (6 dígitos).", results = emptyList()) }
+            return
+        }
+        val parsedCn = SpanishBarcodeParser.parseManualNationalCode(trimmed)
+        if (parsedCn != null) {
+            lookupCimaByNationalCode(parsedCn)
+            return
+        }
+        cimaLookupJob?.cancel()
+        cimaLookupJob = viewModelScope.launch {
+            _cimaState.update { it.copy(isLoading = true, error = null, results = emptyList()) }
+            when (val res = cimaRepository.searchByName(trimmed)) {
+                is CimaResult.Success -> {
+                    _cimaState.update { it.copy(isLoading = false, results = res.data, error = null) }
+                }
+                is CimaResult.NotFound -> {
+                    _cimaState.update { it.copy(isLoading = false, results = emptyList(), error = res.message) }
+                }
+                is CimaResult.Error -> {
+                    _cimaState.update { it.copy(isLoading = false, results = emptyList(), error = res.message) }
+                }
+            }
+        }
+    }
+
+    fun lookupCimaByNationalCode(cn6: String) {
+        val cleanCn = cn6.filter { it.isDigit() }.take(6)
+        if (cleanCn.length != 6) {
+            _cimaState.update { it.copy(error = "Código Nacional no válido.") }
+            return
+        }
+        cimaLookupJob?.cancel()
+        cimaLookupJob = viewModelScope.launch {
+            _cimaState.update { it.copy(isLoading = true, error = null, results = emptyList()) }
+            when (val res = cimaRepository.lookupByNationalCode(cleanCn)) {
+                is CimaResult.Success -> {
+                    applyCimaAutofill(res.data)
+                    showToast("Datos cargados desde CIMA (CN $cleanCn)", canUndo = false)
+                }
+                is CimaResult.NotFound -> {
+                    _cimaState.update { it.copy(isLoading = false, error = res.message) }
+                }
+                is CimaResult.Error -> {
+                    _cimaState.update { it.copy(isLoading = false, error = res.message) }
+                }
+            }
+        }
+    }
+
+    fun selectCimaMedication(med: CimaMedicationResult) {
+        cimaLookupJob?.cancel()
+        cimaLookupJob = viewModelScope.launch {
+            val needsDetail = (med.activeIngredient.isBlank() || med.nationalCode.isBlank()) &&
+                med.registrationNumber.isNotBlank()
+            val resolved = if (needsDetail) {
+                _cimaState.update { it.copy(isLoading = true, error = null) }
+                when (val detail = cimaRepository.lookupByRegistrationNumber(med.registrationNumber)) {
+                    is CimaResult.Success -> detail.data
+                    else -> med
+                }
+            } else {
+                med
+            }
+            applyCimaAutofill(resolved)
+        }
+    }
+
+    private fun applyCimaAutofill(med: CimaMedicationResult) {
+        cimaPhotoJobs.forEach { it.cancel() }
+        cimaPhotoJobs.clear()
+
+        val photoUrls = med.photos.map { it.url }.toSet()
+        _cimaState.update { current ->
+            current.copy(
+                isLoading = false,
+                results = emptyList(),
+                error = null,
+                autofillEventId = current.autofillEventId + 1L,
+                autofilledMedication = med,
+                photoThumbnails = emptyMap(),
+                loadingPhotoUrls = photoUrls
+            )
+        }
+
+        med.photos.forEach { photo ->
+            val job = viewModelScope.launch {
+                val bytes = cimaRepository.downloadImageBytes(photo.url)
+                _cimaState.update { current ->
+                    val nextThumbs = if (bytes != null && bytes.isNotEmpty()) {
+                        current.photoThumbnails + (photo.url to bytes)
+                    } else {
+                        current.photoThumbnails
+                    }
+                    current.copy(
+                        photoThumbnails = nextThumbs,
+                        loadingPhotoUrls = current.loadingPhotoUrls - photo.url
+                    )
+                }
+            }
+            cimaPhotoJobs.add(job)
+        }
+    }
+
+    private suspend fun resolvePersistedImagePath(
+        localPath: String,
+        selectedCimaPhotoUrl: String?
+    ): String {
+        if (localPath.isNotBlank()) return localPath.trim()
+        val photoUrl = selectedCimaPhotoUrl?.trim().orEmpty()
+        if (photoUrl.isEmpty()) return ""
+        val saver = saveImageBytes ?: return ""
+        val bytes = _cimaState.value.photoThumbnails[photoUrl]
+            ?: cimaRepository.downloadImageBytes(photoUrl)
+            ?: return ""
+        return withContext(Dispatchers.IO) {
+            saver(bytes).orEmpty()
         }
     }
 
@@ -464,11 +622,13 @@ class MainViewModel(
         nationalCode: String = "",
         manufacturer: String = "",
         pharmaceuticalForm: String = "",
-        imageLocalPath: String = ""
+        imageLocalPath: String = "",
+        selectedCimaPhotoUrl: String? = null
     ) {
         val normalized = com.takeyourpill.app.domain.DoseFormatUtils.normalizeTimesList(timesHhmm)
             .ifEmpty { listOf("16:00") }
         viewModelScope.launch {
+            val finalImagePath = resolvePersistedImagePath(imageLocalPath, selectedCimaPhotoUrl)
             repository.addTreatment(
                 name = name,
                 dose = dose,
@@ -478,8 +638,9 @@ class MainViewModel(
                 nationalCode = nationalCode,
                 manufacturer = manufacturer,
                 pharmaceuticalForm = pharmaceuticalForm,
-                imageLocalPath = imageLocalPath
+                imageLocalPath = finalImagePath
             )
+            clearCimaState()
             navState.update { it.copy(showAddMedForm = false, editingTreatmentId = null) }
             val toastText = if (normalized.size == 1) {
                 "${name.trim()} añadido a las ${normalized.first()}"
@@ -500,11 +661,13 @@ class MainViewModel(
         nationalCode: String = "",
         manufacturer: String = "",
         pharmaceuticalForm: String = "",
-        imageLocalPath: String = ""
+        imageLocalPath: String = "",
+        selectedCimaPhotoUrl: String? = null
     ) {
         val normalized = com.takeyourpill.app.domain.DoseFormatUtils.normalizeTimesList(timesHhmm)
             .ifEmpty { listOf("16:00") }
         viewModelScope.launch {
+            val finalImagePath = resolvePersistedImagePath(imageLocalPath, selectedCimaPhotoUrl)
             val updated = repository.updateTreatment(
                 treatmentId = treatmentId,
                 name = name,
@@ -515,8 +678,9 @@ class MainViewModel(
                 nationalCode = nationalCode,
                 manufacturer = manufacturer,
                 pharmaceuticalForm = pharmaceuticalForm,
-                imageLocalPath = imageLocalPath
+                imageLocalPath = finalImagePath
             )
+            clearCimaState()
             navState.update { it.copy(showAddMedForm = false, editingTreatmentId = null) }
             if (updated) {
                 showToast("${name.trim()} actualizado", canUndo = true)
@@ -850,6 +1014,8 @@ class MainViewModel(
         private val clockProvider: ClockProvider,
         private val backupManager: BackupManager? = null,
         private val voiceDoseHandler: VoiceDoseHandler = VoiceDoseHandler(repository, clockProvider),
+        private val cimaRepository: CimaRepository = CimaApiClient(),
+        private val saveImageBytes: ((ByteArray) -> String?)? = null,
         private val onPermissionsUpdated: ((AppConfig) -> Unit)? = null,
         private val onDoseLogged: (() -> Unit)? = null
     ) : ViewModelProvider.Factory {
@@ -860,6 +1026,8 @@ class MainViewModel(
                 clockProvider = clockProvider,
                 backupManager = backupManager,
                 voiceDoseHandler = voiceDoseHandler,
+                cimaRepository = cimaRepository,
+                saveImageBytes = saveImageBytes,
                 onPermissionsUpdated = onPermissionsUpdated,
                 onDoseLogged = onDoseLogged
             ) as T

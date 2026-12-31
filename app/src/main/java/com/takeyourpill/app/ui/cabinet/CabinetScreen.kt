@@ -1,5 +1,6 @@
 package com.takeyourpill.app.ui.cabinet
 
+import android.graphics.BitmapFactory
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -10,6 +11,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,11 +35,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.HideImage
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Medication
+import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -62,6 +69,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -70,9 +78,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.takeyourpill.app.data.cima.CimaMedicationResult
+import com.takeyourpill.app.data.cima.CimaPhotoOption
 import com.takeyourpill.app.data.local.ImageStorageManager
 import com.takeyourpill.app.data.local.entity.TreatmentWithSchedules
 import com.takeyourpill.app.domain.DoseFormatUtils
+import com.takeyourpill.app.ui.CimaUiState
 import com.takeyourpill.app.ui.components.QuarterHourTimeWheelPicker
 import com.takeyourpill.app.ui.components.TomaClaraCard
 import com.takeyourpill.app.ui.components.TomaClaraPillButton
@@ -87,9 +98,14 @@ fun CabinetScreen(
     treatments: List<TreatmentWithSchedules>,
     showAddForm: Boolean,
     editingTreatmentId: Long?,
+    cimaState: CimaUiState = CimaUiState(),
+    openManualCimaSearchSignal: Int = 0,
     onToggleAddForm: () -> Unit,
     onStartEditTreatment: (Long) -> Unit,
     onCloseForm: () -> Unit,
+    onSearchCima: (String) -> Unit = {},
+    onSelectCimaMedication: (CimaMedicationResult) -> Unit = {},
+    onOpenBarcodeScanner: () -> Unit = {},
     onAddTreatment: (
         name: String,
         activeIngredient: String,
@@ -99,7 +115,8 @@ fun CabinetScreen(
         nationalCode: String,
         manufacturer: String,
         pharmaceuticalForm: String,
-        imageLocalPath: String
+        imageLocalPath: String,
+        selectedCimaPhotoUrl: String?
     ) -> Unit,
     onUpdateTreatment: (
         treatmentId: Long,
@@ -111,7 +128,8 @@ fun CabinetScreen(
         nationalCode: String,
         manufacturer: String,
         pharmaceuticalForm: String,
-        imageLocalPath: String
+        imageLocalPath: String,
+        selectedCimaPhotoUrl: String?
     ) -> Unit,
     onToggleTreatmentActive: (Long) -> Unit,
     onDeleteTreatment: (Long) -> Unit,
@@ -131,6 +149,9 @@ fun CabinetScreen(
     var pharmaceuticalForm by remember { mutableStateOf("") }
     var nationalCode by remember { mutableStateOf("") }
     var imageLocalPath by remember { mutableStateOf("") }
+    var selectedCimaPhotoUrl by remember { mutableStateOf<String?>(null) }
+    var showCimaSearchBox by remember { mutableStateOf(false) }
+    var cimaQuery by remember { mutableStateOf("") }
     var doseAmount by remember { mutableStateOf("") }
     var doseUnit by remember { mutableStateOf("mg") }
     var unitMenuExpanded by remember { mutableStateOf(false) }
@@ -140,6 +161,12 @@ fun CabinetScreen(
     var multiTimeMode by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(openManualCimaSearchSignal) {
+        if (openManualCimaSearchSignal > 0) {
+            showCimaSearchBox = true
+        }
+    }
 
     LaunchedEffect(showAddForm, editingTreatmentId) {
         if (showAddForm && editingItem != null) {
@@ -153,6 +180,9 @@ fun CabinetScreen(
             pharmaceuticalForm = t.pharmaceuticalForm
             nationalCode = t.nationalCode
             imageLocalPath = t.imageLocalPath
+            selectedCimaPhotoUrl = null
+            showCimaSearchBox = false
+            cimaQuery = ""
             doseAmount = parsedAmount
             doseUnit = parsedUnit
             selectedHour = h
@@ -169,6 +199,9 @@ fun CabinetScreen(
             pharmaceuticalForm = ""
             nationalCode = ""
             imageLocalPath = ""
+            selectedCimaPhotoUrl = null
+            showCimaSearchBox = false
+            cimaQuery = ""
             doseAmount = ""
             doseUnit = "mg"
             selectedHour = 16
@@ -176,6 +209,25 @@ fun CabinetScreen(
             selectedTimes = listOf("16:00")
             multiTimeMode = false
             note = ""
+            formError = null
+        }
+    }
+
+    LaunchedEffect(cimaState.autofillEventId) {
+        val med = cimaState.autofilledMedication
+        if (cimaState.autofillEventId > 0L && med != null) {
+            if (med.name.isNotBlank()) name = med.name
+            if (med.activeIngredient.isNotBlank()) activeIngredient = med.activeIngredient
+            if (med.doseAmount.isNotBlank()) {
+                doseAmount = med.doseAmount
+                doseUnit = med.doseUnit
+            }
+            if (med.manufacturer.isNotBlank()) manufacturer = med.manufacturer
+            if (med.pharmaceuticalForm.isNotBlank()) pharmaceuticalForm = med.pharmaceuticalForm
+            if (med.nationalCode.isNotBlank()) nationalCode = med.nationalCode
+            imageLocalPath = ""
+            selectedCimaPhotoUrl = med.preferredPhotoUrl
+            showCimaSearchBox = false
             formError = null
         }
     }
@@ -226,6 +278,212 @@ fun CabinetScreen(
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold
                     )
+
+                    // CIMA AEMPS quick lookup bar (Scan box barcode / Search CIMA by name or CN)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            onClick = onOpenBarcodeScanner,
+                            shape = RoundedCornerShape(14.dp),
+                            color = colors.tealSoft,
+                            border = BorderStroke(1.dp, colors.teal.copy(alpha = 0.35f)),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.QrCodeScanner,
+                                    contentDescription = null,
+                                    tint = colors.teal,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Escanear caja",
+                                    color = colors.teal,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        Surface(
+                            onClick = { showCimaSearchBox = !showCimaSearchBox },
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (showCimaSearchBox) colors.tealSoft else colors.subtle,
+                            border = BorderStroke(
+                                1.dp,
+                                if (showCimaSearchBox) colors.teal.copy(alpha = 0.45f) else colors.border
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Search,
+                                    contentDescription = null,
+                                    tint = if (showCimaSearchBox) colors.teal else colors.text,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Buscar en CIMA",
+                                    color = if (showCimaSearchBox) colors.teal else colors.text,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+
+                    // Inline CIMA search box + official AEMPS catalog results
+                    AnimatedVisibility(
+                        visible = showCimaSearchBox || cimaState.isLoading || cimaState.results.isNotEmpty() || cimaState.error != null
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(colors.subtle.copy(alpha = 0.65f))
+                                .border(1.dp, colors.border, RoundedCornerShape(14.dp))
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Catálogo oficial CIMA (AEMPS)",
+                                color = colors.muted,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.Bottom
+                            ) {
+                                FormInputField(
+                                    label = "Nombre o Código Nacional",
+                                    value = cimaQuery,
+                                    placeholder = "Ej. Ibuprofeno o 672723",
+                                    onValueChange = { cimaQuery = it },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TomaClaraPillButton(
+                                    text = "Buscar",
+                                    onClick = { onSearchCima(cimaQuery) },
+                                    containerColor = colors.teal,
+                                    contentColor = Color.White,
+                                    cornerRadius = 12.dp,
+                                    minHeight = 46.dp,
+                                    fontSize = 14.sp,
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+                                )
+                            }
+
+                            if (cimaState.isLoading) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.padding(vertical = 4.dp)
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                        color = colors.teal
+                                    )
+                                    Text(
+                                        text = "Consultando CIMA (AEMPS)...",
+                                        color = colors.muted,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                            }
+
+                            if (cimaState.error != null) {
+                                Text(
+                                    text = cimaState.error,
+                                    color = colors.warn,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+
+                            if (cimaState.results.isNotEmpty()) {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    cimaState.results.take(6).forEach { result ->
+                                        Surface(
+                                            onClick = { onSelectCimaMedication(result) },
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = colors.card,
+                                            border = BorderStroke(1.dp, colors.border),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                            ) {
+                                                Text(
+                                                    text = result.name,
+                                                    color = colors.text,
+                                                    fontSize = 14.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                val subParts = buildList {
+                                                    if (result.manufacturer.isNotBlank()) add(result.manufacturer)
+                                                    val dose = DoseFormatUtils.formatDose(result.doseAmount, result.doseUnit)
+                                                    if (dose.isNotBlank()) add(dose)
+                                                    if (result.photos.isNotEmpty()) {
+                                                        val label = if (result.photos.size == 1) "1 foto" else "${result.photos.size} fotos"
+                                                        add(label)
+                                                    }
+                                                }
+                                                if (subParts.isNotEmpty()) {
+                                                    Text(
+                                                        text = subParts.joinToString(" · "),
+                                                        color = colors.muted,
+                                                        fontSize = 12.5.sp,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (nationalCode.isNotBlank()) {
+                        Text(
+                            text = "Código Nacional (CN): $nationalCode",
+                            color = colors.teal,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
 
                     FormInputField(
                         label = "Nombre *",
@@ -500,15 +758,27 @@ fun CabinetScreen(
                         }
                     }
 
-                    // Local medication photo row (ready to host CIMA thumbnails too)
-                    LocalMedicationPhotoPickerRow(
+                    // Medication photo picker (CIMA thumbnails Caja/Pastilla + gallery + Sin foto)
+                    MedicationPhotoSelectorSection(
+                        cimaPhotos = cimaState.autofilledMedication?.photos.orEmpty(),
+                        cimaThumbnails = cimaState.photoThumbnails,
+                        loadingPhotoUrls = cimaState.loadingPhotoUrls,
+                        selectedCimaPhotoUrl = selectedCimaPhotoUrl,
                         imageLocalPath = imageLocalPath,
-                        onPickPhoto = {
+                        onSelectCimaPhoto = { url ->
+                            selectedCimaPhotoUrl = url
+                            imageLocalPath = ""
+                        },
+                        onPickLocalPhoto = {
                             onPickLocalPhoto?.invoke { savedPath ->
                                 imageLocalPath = savedPath
+                                selectedCimaPhotoUrl = null
                             }
                         },
-                        onClearPhoto = { imageLocalPath = "" }
+                        onClearPhoto = {
+                            imageLocalPath = ""
+                            selectedCimaPhotoUrl = null
+                        }
                     )
 
                     FormInputField(
@@ -569,7 +839,8 @@ fun CabinetScreen(
                                             nationalCode.trim(),
                                             manufacturer.trim(),
                                             pharmaceuticalForm.trim(),
-                                            imageLocalPath.trim()
+                                            imageLocalPath.trim(),
+                                            selectedCimaPhotoUrl
                                         )
                                     } else {
                                         onAddTreatment(
@@ -581,7 +852,8 @@ fun CabinetScreen(
                                             nationalCode.trim(),
                                             manufacturer.trim(),
                                             pharmaceuticalForm.trim(),
-                                            imageLocalPath.trim()
+                                            imageLocalPath.trim(),
+                                            selectedCimaPhotoUrl
                                         )
                                     }
                                     name = ""
@@ -590,6 +862,9 @@ fun CabinetScreen(
                                     pharmaceuticalForm = ""
                                     nationalCode = ""
                                     imageLocalPath = ""
+                                    selectedCimaPhotoUrl = null
+                                    showCimaSearchBox = false
+                                    cimaQuery = ""
                                     doseAmount = ""
                                     doseUnit = "mg"
                                     selectedHour = 16
@@ -780,92 +1055,262 @@ private fun PresetIntervalChip(
 }
 
 @Composable
-private fun LocalMedicationPhotoPickerRow(
+private fun MedicationPhotoSelectorSection(
+    cimaPhotos: List<CimaPhotoOption>,
+    cimaThumbnails: Map<String, ByteArray>,
+    loadingPhotoUrls: Set<String>,
+    selectedCimaPhotoUrl: String?,
     imageLocalPath: String,
-    onPickPhoto: () -> Unit,
+    onSelectCimaPhoto: (String) -> Unit,
+    onPickLocalPhoto: () -> Unit,
     onClearPhoto: () -> Unit
 ) {
     val colors = TomaClaraTheme.colors
-    val previewBitmap = remember(imageLocalPath) {
+    val localBitmap = remember(imageLocalPath) {
         ImageStorageManager.loadBitmap(imageLocalPath)
     }
+    val hasNoPhotoSelected = imageLocalPath.isBlank() && selectedCimaPhotoUrl.isNullOrBlank()
 
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = "Imagen del medicamento",
             color = colors.muted,
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold
         )
+        if (cimaPhotos.isNotEmpty()) {
+            Text(
+                text = "Elige la foto que mejor reconozcas (caja o pastilla). Se guardará en tu teléfono.",
+                color = colors.muted,
+                fontSize = 12.sp,
+                lineHeight = 16.sp
+            )
+        }
+
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.Top
         ) {
-            if (previewBitmap != null) {
-                Image(
-                    bitmap = previewBitmap.asImageBitmap(),
-                    contentDescription = "Imagen seleccionada",
-                    contentScale = ContentScale.Crop,
+            // 1. Official CIMA thumbnails (Caja first, then Pastilla, etc.)
+            cimaPhotos.forEach { photo ->
+                val isSelected = imageLocalPath.isBlank() && selectedCimaPhotoUrl == photo.url
+                val thumbBytes = cimaThumbnails[photo.url]
+                val thumbBitmap = remember(photo.url, thumbBytes) {
+                    thumbBytes?.let { bytes ->
+                        runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }.getOrNull()
+                    }
+                }
+                val isLoading = photo.url in loadingPhotoUrls && thumbBitmap == null
+
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier
-                        .size(58.dp)
+                        .width(72.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .border(1.5.dp, colors.teal, RoundedCornerShape(14.dp))
-                )
-            } else {
+                        .clickable { onSelectCimaPhoto(photo.url) }
+                        .semantics {
+                            contentDescription = "Foto CIMA ${photo.label}"
+                            role = Role.RadioButton
+                            selected = isSelected
+                        }
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(68.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(colors.subtle)
+                            .border(
+                                width = if (isSelected) 2.5.dp else 1.dp,
+                                color = if (isSelected) colors.teal else colors.border,
+                                shape = RoundedCornerShape(14.dp)
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        when {
+                            thumbBitmap != null -> {
+                                Image(
+                                    bitmap = thumbBitmap.asImageBitmap(),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                            isLoading -> {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp,
+                                    color = colors.teal
+                                )
+                            }
+                            else -> {
+                                Icon(
+                                    imageVector = Icons.Outlined.Medication,
+                                    contentDescription = null,
+                                    tint = colors.muted,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                        }
+
+                        if (isSelected) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(4.dp)
+                                    .size(20.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.teal),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Check,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        text = photo.label,
+                        color = if (isSelected) colors.teal else colors.muted,
+                        fontSize = 12.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+
+            // 2. Existing custom local gallery photo (when selected)
+            if (localBitmap != null) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.width(72.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(68.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .border(2.5.dp, colors.teal, RoundedCornerShape(14.dp))
+                    ) {
+                        Image(
+                            bitmap = localBitmap.asImageBitmap(),
+                            contentDescription = "Imagen propia seleccionada",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(4.dp)
+                                .size(20.dp)
+                                .clip(CircleShape)
+                                .background(colors.teal),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Check,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(13.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = "Propia",
+                        color = colors.teal,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
+            }
+
+            // 3. Upload own photo from gallery (+ Foto propia)
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .width(72.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable(onClick = onPickLocalPhoto)
+                    .semantics {
+                        contentDescription = "Subir foto propia"
+                        role = Role.Button
+                    }
+            ) {
                 Box(
                     modifier = Modifier
-                        .size(58.dp)
+                        .size(68.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(colors.subtle)
                         .border(1.dp, colors.border, RoundedCornerShape(14.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Medication,
-                        contentDescription = null,
-                        tint = colors.muted,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-            }
-
-            Surface(
-                onClick = onPickPhoto,
-                shape = RoundedCornerShape(12.dp),
-                color = colors.subtle,
-                border = BorderStroke(1.dp, colors.border)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
                         imageVector = Icons.Outlined.AddPhotoAlternate,
                         contentDescription = null,
                         tint = colors.teal,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = if (previewBitmap != null) "Cambiar foto" else "Subir foto",
-                        color = colors.text,
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.SemiBold
+                        modifier = Modifier.size(24.dp)
                     )
                 }
+                Text(
+                    text = "Foto propia",
+                    color = colors.text,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    textAlign = TextAlign.Center
+                )
             }
 
-            if (previewBitmap != null) {
-                Text(
-                    text = "Quitar",
-                    color = colors.muted,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
+            // 4. Sin foto option
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .width(72.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable(onClick = onClearPhoto)
+                    .semantics {
+                        contentDescription = "Sin foto"
+                        role = Role.RadioButton
+                        selected = hasNoPhotoSelected
+                    }
+            ) {
+                Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(onClick = onClearPhoto)
-                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                        .size(68.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (hasNoPhotoSelected) colors.tealSoft else colors.subtle)
+                        .border(
+                            width = if (hasNoPhotoSelected) 2.dp else 1.dp,
+                            color = if (hasNoPhotoSelected) colors.teal else colors.border,
+                            shape = RoundedCornerShape(14.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.HideImage,
+                        contentDescription = null,
+                        tint = if (hasNoPhotoSelected) colors.teal else colors.muted,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                Text(
+                    text = "Sin foto",
+                    color = if (hasNoPhotoSelected) colors.teal else colors.muted,
+                    fontSize = 12.sp,
+                    fontWeight = if (hasNoPhotoSelected) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    textAlign = TextAlign.Center
                 )
             }
         }

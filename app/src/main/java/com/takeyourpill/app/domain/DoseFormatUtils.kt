@@ -82,7 +82,7 @@ object DoseFormatUtils {
         return (0 until count)
             .map { step ->
                 val mins = (startTotal + step * safeInterval * 60) % (24 * 60)
-                "%02d:%02d".format(mins / 60, mins % 60)
+                String.format(java.util.Locale.US, "%02d:%02d", mins / 60, mins % 60)
             }
             .distinct()
             .sortedBy { TimeUtils.parseHhmmToMinutes(it) }

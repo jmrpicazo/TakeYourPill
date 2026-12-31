@@ -32,6 +32,13 @@ class MainActivity : ComponentActivity() {
             clockProvider = app.clockProvider,
             backupManager = app.backupManager,
             voiceDoseHandler = app.voiceDoseHandler,
+            cimaRepository = app.cimaRepository,
+            saveImageBytes = { bytes ->
+                com.takeyourpill.app.data.local.ImageStorageManager.saveFromBytes(
+                    applicationContext,
+                    bytes
+                )
+            },
             onPermissionsUpdated = { cfg ->
                 ReminderScheduler.syncWithConfig(applicationContext, cfg)
                 com.takeyourpill.app.voice.VoiceShortcutManager.syncDynamicShortcuts(
@@ -56,6 +63,9 @@ class MainActivity : ComponentActivity() {
             var pendingImageCallback by androidx.compose.runtime.remember {
                 androidx.compose.runtime.mutableStateOf<((String) -> Unit)?>(null)
             }
+            var pendingCameraGrantedCallback by androidx.compose.runtime.remember {
+                androidx.compose.runtime.mutableStateOf<(() -> Unit)?>(null)
+            }
 
             val notificationPermissionLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.RequestPermission()
@@ -66,8 +76,12 @@ class MainActivity : ComponentActivity() {
             val cameraPermissionLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.RequestPermission()
             ) { granted ->
+                val onGranted = pendingCameraGrantedCallback
+                pendingCameraGrantedCallback = null
                 viewModel.setCameraEnabled(granted)
-                if (!granted) {
+                if (granted) {
+                    onGranted?.invoke()
+                } else {
                     viewModel.showToast("Permiso de cámara denegado", canUndo = false)
                 }
             }
@@ -159,14 +173,16 @@ class MainActivity : ComponentActivity() {
                         notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
                 },
-                onRequestCameraPermission = {
+                onRequestCameraPermission = { onGranted ->
                     val granted = androidx.core.content.ContextCompat.checkSelfPermission(
                         this,
                         Manifest.permission.CAMERA
                     ) == android.content.pm.PackageManager.PERMISSION_GRANTED
                     if (granted) {
                         viewModel.setCameraEnabled(true)
+                        onGranted?.invoke()
                     } else {
+                        pendingCameraGrantedCallback = onGranted
                         cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
                     }
                 },

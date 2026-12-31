@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Privacidad local: sin ubicación ni cuentas; cámara opcional solo para escaneo de envases -->
+    <!-- Privacidad local: sin ubicación, sin cuentas ni sincronización en la nube.
+         INTERNET se usa únicamente en lectura para consultar el catálogo público oficial CIMA (AEMPS)
+         al dar de alta medicamentos; CAMERA es opcional en tiempo de ejecución para escanear envases. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.CAMERA" />

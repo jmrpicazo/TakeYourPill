@@ -48,6 +48,10 @@ class TakeYourPillApplication : Application() {
         )
     }
 
+    val cimaRepository: com.takeyourpill.app.data.cima.CimaRepository by lazy {
+        com.takeyourpill.app.data.cima.CimaApiClient()
+    }
+
     override fun onCreate() {
         super.onCreate()
         DoseNotificationHelper.ensureChannels(this)

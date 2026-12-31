@@ -113,13 +113,14 @@ class CabinetAndHistoryTest {
         composeRule.onNodeWithContentDescription("Principio activo").performScrollTo().performTextInput("Omeprazol magnésico")
         composeRule.onNodeWithContentDescription("Cantidad *").performScrollTo().performTextInput("20")
         composeRule.onNodeWithContentDescription("Laboratorio").performScrollTo().performTextInput("Cinfa")
-        composeRule.onNodeWithContentDescription("Minuto 15").performScrollTo().performClick()
+        composeRule.onNodeWithText("Cada 12 h").performScrollTo()
+        composeRule.onNodeWithContentDescription("Minuto 15").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription("Indicación").performScrollTo().performTextInput("En ayunas")
         composeRule.onNodeWithText("Guardar").performScrollTo().performClick()
 
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText("Omeprazol").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Omeprazol añadido a las 16:15").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("Omeprazol añadido a las 16:15").assertIsDisplayed()
         composeRule.onNodeWithText("Principio activo: Omeprazol magnésico").performScrollTo().assertIsDisplayed()
