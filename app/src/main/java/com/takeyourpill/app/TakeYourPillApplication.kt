@@ -7,6 +7,9 @@ import com.takeyourpill.app.data.local.TakeYourPillDatabase
 import com.takeyourpill.app.data.repository.TakeYourPillRepository
 import com.takeyourpill.app.domain.ClockProvider
 import com.takeyourpill.app.domain.SystemClockProvider
+import com.takeyourpill.app.notifications.DoseNotificationHelper
+import com.takeyourpill.app.notifications.ReminderScheduler
+import com.takeyourpill.app.voice.VoiceDoseHandler
 import java.io.File
 
 class TakeYourPillApplication : Application() {
@@ -36,5 +39,20 @@ class TakeYourPillApplication : Application() {
             clockProvider = clockProvider,
             localBackupsDir = File(filesDir, "backups")
         )
+    }
+
+    val voiceDoseHandler: VoiceDoseHandler by lazy {
+        VoiceDoseHandler(
+            repository = repository,
+            clockProvider = clockProvider
+        )
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        DoseNotificationHelper.ensureChannels(this)
+        runCatching {
+            ReminderScheduler.syncWithConfig(this, configStore.current)
+        }
     }
 }

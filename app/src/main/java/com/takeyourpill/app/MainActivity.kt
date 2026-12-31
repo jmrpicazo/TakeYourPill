@@ -1,6 +1,9 @@
 package com.takeyourpill.app
 
+import android.Manifest
+import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
@@ -8,23 +11,42 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.activity.viewModels
+import androidx.lifecycle.lifecycleScope
+import com.takeyourpill.app.notifications.DoseNotificationHelper
+import com.takeyourpill.app.notifications.ReminderScheduler
 import com.takeyourpill.app.ui.MainViewModel
 import com.takeyourpill.app.ui.TakeYourPillApp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
+
+    private val viewModel: MainViewModel by viewModels {
+        val app = application as TakeYourPillApplication
+        MainViewModel.Factory(
+            repository = app.repository,
+            clockProvider = app.clockProvider,
+            backupManager = app.backupManager,
+            voiceDoseHandler = app.voiceDoseHandler,
+            onPermissionsUpdated = { cfg ->
+                ReminderScheduler.syncWithConfig(applicationContext, cfg)
+            }
+        )
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val app = application as TakeYourPillApplication
+        handleIncomingIntent(intent)
+
         setContent {
-            val vm: MainViewModel = viewModel(
-                factory = MainViewModel.Factory(
-                    repository = app.repository,
-                    clockProvider = app.clockProvider,
-                    backupManager = app.backupManager
-                )
-            )
+            val notificationPermissionLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                viewModel.setNotificationsEnabled(granted)
+            }
 
             val csvExportLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.CreateDocument("text/csv")
@@ -32,7 +54,7 @@ class MainActivity : ComponentActivity() {
                 if (uri != null) {
                     val out = contentResolver.openOutputStream(uri)
                     if (out != null) {
-                        vm.exportCsvToStream(out)
+                        viewModel.exportCsvToStream(out)
                     }
                 }
             }
@@ -43,7 +65,7 @@ class MainActivity : ComponentActivity() {
                 if (uri != null) {
                     val out = contentResolver.openOutputStream(uri)
                     if (out != null) {
-                        vm.exportZipToStream(out)
+                        viewModel.exportZipToStream(out)
                     }
                 }
             }
@@ -52,16 +74,21 @@ class MainActivity : ComponentActivity() {
                 contract = ActivityResultContracts.OpenDocument()
             ) { uri: Uri? ->
                 if (uri != null) {
-                    val name = resolveDisplayName(uri) ?: "copia_local.zip"
-                    val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    if (bytes != null) {
-                        vm.stageRestorePayload(fileName = name, bytes = bytes)
+                    lifecycleScope.launch {
+                        val payload = withContext(Dispatchers.IO) {
+                            val name = resolveDisplayName(uri) ?: "copia_local.zip"
+                            val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                            if (bytes != null) name to bytes else null
+                        }
+                        if (payload != null) {
+                            viewModel.stageRestorePayload(fileName = payload.first, bytes = payload.second)
+                        }
                     }
                 }
             }
 
             TakeYourPillApp(
-                viewModel = vm,
+                viewModel = viewModel,
                 onLaunchCsvExport = { suggestedName ->
                     csvExportLauncher.launch(suggestedName)
                 },
@@ -78,8 +105,34 @@ class MainActivity : ComponentActivity() {
                             "application/octet-stream"
                         )
                     )
+                },
+                onRequestNotificationPermission = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        !DoseNotificationHelper.hasNotificationPermission(this)
+                    ) {
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
                 }
             )
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingIntent(intent)
+    }
+
+    private fun handleIncomingIntent(intent: Intent?) {
+        if (intent == null) return
+        val isVoiceAction = intent.action == ACTION_VOICE_LOG_DOSE ||
+            (intent.action == Intent.ACTION_VIEW &&
+                intent.data?.scheme == "takeyourpill" &&
+                intent.data?.host == "voice")
+        if (isVoiceAction) {
+            val query = intent.getStringExtra(EXTRA_MEDICATION_QUERY)
+                ?: intent.data?.getQueryParameter("medication")
+            viewModel.handleVoiceLogDoseCommand(query)
         }
     }
 
@@ -91,5 +144,10 @@ class MainActivity : ComponentActivity() {
             }
         }
         return uri.lastPathSegment
+    }
+
+    companion object {
+        const val ACTION_VOICE_LOG_DOSE = "com.takeyourpill.app.action.VOICE_LOG_DOSE"
+        const val EXTRA_MEDICATION_QUERY = "medication_query"
     }
 }

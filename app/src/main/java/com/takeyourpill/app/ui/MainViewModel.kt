@@ -14,6 +14,8 @@ import com.takeyourpill.app.domain.ClockProvider
 import com.takeyourpill.app.domain.DoseStatusEvaluator
 import com.takeyourpill.app.domain.ThemeResolver
 import com.takeyourpill.app.domain.TimeUtils
+import com.takeyourpill.app.voice.VoiceActionOutcome
+import com.takeyourpill.app.voice.VoiceDoseHandler
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,10 +45,30 @@ data class ToastState(
     val canUndo: Boolean = false
 )
 
+sealed interface VoiceDialogState {
+    data class Disambiguation(
+        val prompt: String,
+        val candidates: List<DoseLogEntity>
+    ) : VoiceDialogState
+
+    data class EarlyConfirmation(
+        val prompt: String,
+        val dose: DoseLogEntity
+    ) : VoiceDialogState
+}
+
 data class PendingRestore(
     val fileName: String,
     val bytes: ByteArray
-)
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is PendingRestore) return false
+        return fileName == other.fileName && bytes.contentEquals(other.bytes)
+    }
+
+    override fun hashCode(): Int = 31 * fileName.hashCode() + bytes.contentHashCode()
+}
 
 private data class NavUiState(
     val activeTab: AppTab = AppTab.HOY,
@@ -61,6 +83,7 @@ private data class NavUiState(
     val onboardingStep: Int = 1,
     val onboardingChoice: OnboardingDataChoice = OnboardingDataChoice.SAMPLE,
     val pendingRestore: PendingRestore? = null,
+    val voiceDialog: VoiceDialogState? = null,
     val toast: ToastState? = null
 )
 
@@ -87,13 +110,16 @@ data class MainUiState(
     val onboardingStep: Int = 1,
     val onboardingChoice: OnboardingDataChoice = OnboardingDataChoice.SAMPLE,
     val pendingRestoreFileName: String? = null,
+    val voiceDialog: VoiceDialogState? = null,
     val toast: ToastState? = null
 )
 
 class MainViewModel(
     private val repository: TakeYourPillRepository,
     private val clockProvider: ClockProvider,
-    private val backupManager: BackupManager? = null
+    private val backupManager: BackupManager? = null,
+    private val voiceDoseHandler: VoiceDoseHandler = VoiceDoseHandler(repository, clockProvider),
+    private val onPermissionsUpdated: ((AppConfig) -> Unit)? = null
 ) : ViewModel() {
 
     private val navState = MutableStateFlow(NavUiState())
@@ -143,6 +169,7 @@ class MainViewModel(
             onboardingStep = nav.onboardingStep,
             onboardingChoice = nav.onboardingChoice,
             pendingRestoreFileName = nav.pendingRestore?.fileName,
+            voiceDialog = nav.voiceDialog,
             toast = nav.toast
         )
     }.stateIn(
@@ -228,11 +255,17 @@ class MainViewModel(
     }
 
     fun setNotificationsEnabled(enabled: Boolean) {
-        repository.updateConfig { it.copy(permisos = it.permisos.copy(notificaciones = enabled)) }
+        val next = repository.updateConfig {
+            it.copy(permisos = it.permisos.copy(notificaciones = enabled))
+        }
+        onPermissionsUpdated?.invoke(next)
     }
 
     fun setBackgroundEnabled(enabled: Boolean) {
-        repository.updateConfig { it.copy(permisos = it.permisos.copy(segundoPlano = enabled)) }
+        val next = repository.updateConfig {
+            it.copy(permisos = it.permisos.copy(segundoPlano = enabled))
+        }
+        onPermissionsUpdated?.invoke(next)
     }
 
     fun setAppActionsEnabled(enabled: Boolean) {
@@ -561,6 +594,64 @@ class MainViewModel(
         }
     }
 
+    fun handleVoiceLogDoseCommand(medicationQuery: String? = null) {
+        viewModelScope.launch {
+            when (val outcome = voiceDoseHandler.handleLogDoseCommand(medicationQuery)) {
+                is VoiceActionOutcome.Disabled -> {
+                    showToast(outcome.message, canUndo = false)
+                }
+                is VoiceActionOutcome.Registered -> {
+                    navState.update { it.copy(activeTab = AppTab.HOY, voiceDialog = null) }
+                    showToast(outcome.message, canUndo = true)
+                }
+                is VoiceActionOutcome.NeedsDisambiguation -> {
+                    navState.update {
+                        it.copy(
+                            activeTab = AppTab.HOY,
+                            voiceDialog = VoiceDialogState.Disambiguation(
+                                prompt = outcome.prompt,
+                                candidates = outcome.candidates
+                            )
+                        )
+                    }
+                }
+                is VoiceActionOutcome.NeedsEarlyConfirmation -> {
+                    navState.update {
+                        it.copy(
+                            activeTab = AppTab.HOY,
+                            voiceDialog = VoiceDialogState.EarlyConfirmation(
+                                prompt = outcome.prompt,
+                                dose = outcome.nextFutureDose
+                            )
+                        )
+                    }
+                }
+                is VoiceActionOutcome.NothingToRegister -> {
+                    showToast(outcome.message, canUndo = false)
+                }
+            }
+        }
+    }
+
+    fun confirmVoiceSelectedDose(dose: DoseLogEntity) {
+        navState.update { it.copy(voiceDialog = null) }
+        val effective = DoseStatusEvaluator.effectiveStatus(
+            dose = dose,
+            todayKey = clockProvider.todayKey(),
+            currentTimeHhmm = clockProvider.currentTimeHhmm(),
+            graceMinutes = repository.config.value.margenAlertaMin
+        )
+        if (effective == com.takeyourpill.app.data.model.DoseStatus.WARNING) {
+            markDoseLate(dose.id)
+        } else {
+            confirmDose(dose.id)
+        }
+    }
+
+    fun dismissVoiceDialog() {
+        navState.update { it.copy(voiceDialog = null) }
+    }
+
     fun showToast(message: String, canUndo: Boolean = false) {
         toastJob?.cancel()
         navState.update { it.copy(toast = ToastState(message, canUndo)) }
@@ -583,11 +674,19 @@ class MainViewModel(
     class Factory(
         private val repository: TakeYourPillRepository,
         private val clockProvider: ClockProvider,
-        private val backupManager: BackupManager? = null
+        private val backupManager: BackupManager? = null,
+        private val voiceDoseHandler: VoiceDoseHandler = VoiceDoseHandler(repository, clockProvider),
+        private val onPermissionsUpdated: ((AppConfig) -> Unit)? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return MainViewModel(repository, clockProvider, backupManager) as T
+            return MainViewModel(
+                repository = repository,
+                clockProvider = clockProvider,
+                backupManager = backupManager,
+                voiceDoseHandler = voiceDoseHandler,
+                onPermissionsUpdated = onPermissionsUpdated
+            ) as T
         }
     }
 }
