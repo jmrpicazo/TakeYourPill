@@ -254,6 +254,10 @@ class MainViewModel(
         navState.update { it.copy(hoyViewOverride = view) }
     }
 
+    fun setTextScale(scale: com.takeyourpill.app.data.model.TextScaleMode) {
+        repository.updateConfig { it.copy(escalaTexto = scale) }
+    }
+
     fun setNotificationsEnabled(enabled: Boolean) {
         val next = repository.updateConfig {
             it.copy(permisos = it.permisos.copy(notificaciones = enabled))

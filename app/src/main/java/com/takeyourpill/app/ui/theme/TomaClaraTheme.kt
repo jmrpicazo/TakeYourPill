@@ -13,24 +13,33 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
+import com.takeyourpill.app.data.model.TextScaleMode
 
 @Immutable
 data class TomaClaraColors(
     val isDark: Boolean,
     val bg: Color,
+    val bgBottom: Color,
     val card: Color,
+    val dialSurface: Color,
+    val dialBorder: Color,
     val subtle: Color,
     val text: Color,
     val muted: Color,
     val border: Color,
     val green: Color,
+    val greenBright: Color,
     val greenSoft: Color,
     val teal: Color,
+    val tealBright: Color,
     val tealSoft: Color,
     val warn: Color,
+    val warnBright: Color,
     val warnSoft: Color,
     val warnBorder: Color,
     val omitted: Color,
@@ -41,59 +50,95 @@ data class TomaClaraColors(
     val toastText: Color,
     val toastAction: Color,
     val danger: Color,
-    val dangerSoft: Color
+    val dangerSoft: Color,
+    val medallionBlueBg: Color,
+    val medallionBlueFg: Color,
+    val medallionPeachBg: Color,
+    val medallionPeachFg: Color,
+    val medallionSageBg: Color,
+    val medallionSageFg: Color,
+    val medallionLavenderBg: Color,
+    val medallionLavenderFg: Color
 )
 
 val DayTomaClaraColors = TomaClaraColors(
     isDark = false,
-    bg = Color(0xFFF6F7F3),
+    bg = Color(0xFFF7F5EF),
+    bgBottom = Color(0xFFEEF2EC),
     card = Color(0xFFFFFFFF),
-    subtle = Color(0xFFEDF1EC),
-    text = Color(0xFF1A211E),
-    muted = Color(0xFF5B6660),
-    border = Color(0xFFE0E5DF),
-    green = Color(0xFF2E9E6B),
-    greenSoft = Color(0xFFE5F6EE),
-    teal = Color(0xFF2A7B9B),
-    tealSoft = Color(0xFFE6F2F7),
-    warn = Color(0xFFD97706),
-    warnSoft = Color(0xFFFEF3C7),
-    warnBorder = Color(0xFFF59E0B),
-    omitted = Color(0xFF64748B),
-    omittedSoft = Color(0xFFF1F5F9),
-    track = Color(0xFFDDE3DE),
-    navBg = Color(0xF5FFFFFF),
-    toastBg = Color(0xFF1A211E),
-    toastText = Color(0xFFF6F7F3),
+    dialSurface = Color(0xFFFCFBF8),
+    dialBorder = Color(0xFFE7E5DC),
+    subtle = Color(0xFFECEFE9),
+    text = Color(0xFF17201C),
+    muted = Color(0xFF4B5751),
+    border = Color(0xFFDFE4DD),
+    green = Color(0xFF239463),
+    greenBright = Color(0xFF3CC285),
+    greenSoft = Color(0xFFE3F5EC),
+    teal = Color(0xFF1E6F91),
+    tealBright = Color(0xFF3CA0C4),
+    tealSoft = Color(0xFFE4F1F7),
+    warn = Color(0xFFC96B05),
+    warnBright = Color(0xFFF59E0B),
+    warnSoft = Color(0xFFFEF2CC),
+    warnBorder = Color(0xFFF2A422),
+    omitted = Color(0xFF5A6A80),
+    omittedSoft = Color(0xFFEDF2F7),
+    track = Color(0xFFDCDFD6),
+    navBg = Color(0xFAFFFFFF),
+    toastBg = Color(0xFF17201C),
+    toastText = Color(0xFFF7F5EF),
     toastAction = Color(0xFF5AD19A),
-    danger = Color(0xFFDC2626),
-    dangerSoft = Color(0xFFFEE2E2)
+    danger = Color(0xFFCC2929),
+    dangerSoft = Color(0xFFFEE2E2),
+    medallionBlueBg = Color(0xFFE3F0F8),
+    medallionBlueFg = Color(0xFF1E6F91),
+    medallionPeachBg = Color(0xFFFCEBE2),
+    medallionPeachFg = Color(0xFFC25B3A),
+    medallionSageBg = Color(0xFFE2F4EA),
+    medallionSageFg = Color(0xFF239463),
+    medallionLavenderBg = Color(0xFFEEEAF9),
+    medallionLavenderFg = Color(0xFF644FA8)
 )
 
 val NightTomaClaraColors = TomaClaraColors(
     isDark = true,
-    bg = Color(0xFF10171A),
-    card = Color(0xFF182226),
-    subtle = Color(0xFF202D32),
-    text = Color(0xFFECF2F0),
-    muted = Color(0xFF9BA9A4),
-    border = Color(0xFF27353B),
-    green = Color(0xFF3BC084),
-    greenSoft = Color(0x293BC084),
-    teal = Color(0xFF47A3C7),
-    tealSoft = Color(0x2E47A3C7),
-    warn = Color(0xFFF59E0B),
-    warnSoft = Color(0x29F59E0B),
-    warnBorder = Color(0x73F59E0B),
-    omitted = Color(0xFF94A3B8),
-    omittedSoft = Color(0x2494A3B8),
-    track = Color(0xFF2A383E),
-    navBg = Color(0xF5182226),
-    toastBg = Color(0xFFECF2F0),
-    toastText = Color(0xFF10171A),
-    toastAction = Color(0xFF2A7B9B),
+    bg = Color(0xFF0C1418),
+    bgBottom = Color(0xFF122026),
+    card = Color(0xFF172328),
+    dialSurface = Color(0xFF152228),
+    dialBorder = Color(0xFF263941),
+    subtle = Color(0xFF1F2E34),
+    text = Color(0xFFF0F5F3),
+    muted = Color(0xFFA6B5B0),
+    border = Color(0xFF273940),
+    green = Color(0xFF3CC285),
+    greenBright = Color(0xFF5BE0A1),
+    greenSoft = Color(0x2B3CC285),
+    teal = Color(0xFF47A7CC),
+    tealBright = Color(0xFF6AC5E8),
+    tealSoft = Color(0x3047A7CC),
+    warn = Color(0xFFF5A31A),
+    warnBright = Color(0xFFFBBF24),
+    warnSoft = Color(0x2DF5A31A),
+    warnBorder = Color(0x7AF5A31A),
+    omitted = Color(0xFF9FB0C4),
+    omittedSoft = Color(0x269FB0C4),
+    track = Color(0xFF283A42),
+    navBg = Color(0xFA142025),
+    toastBg = Color(0xFFF0F5F3),
+    toastText = Color(0xFF0C1418),
+    toastAction = Color(0xFF1E6F91),
     danger = Color(0xFFF87171),
-    dangerSoft = Color(0x33DC2626)
+    dangerSoft = Color(0x33DC2626),
+    medallionBlueBg = Color(0x2B47A7CC),
+    medallionBlueFg = Color(0xFF6AC5E8),
+    medallionPeachBg = Color(0x2BE88B6A),
+    medallionPeachFg = Color(0xFFF2A689),
+    medallionSageBg = Color(0x2B3CC285),
+    medallionSageFg = Color(0xFF5BE0A1),
+    medallionLavenderBg = Color(0x2B9D86E3),
+    medallionLavenderFg = Color(0xFFBBA9F2)
 )
 
 val LocalTomaClaraColors = compositionLocalOf { DayTomaClaraColors }
@@ -108,49 +153,53 @@ object TomaClaraTheme {
 private val TomaClaraTypography = Typography(
     headlineMedium = TextStyle(
         fontWeight = FontWeight.Bold,
-        fontSize = 24.sp,
-        lineHeight = 30.sp,
-        letterSpacing = (-0.4).sp
+        fontSize = 27.sp,
+        lineHeight = 33.sp,
+        letterSpacing = (-0.5).sp
     ),
     titleLarge = TextStyle(
         fontWeight = FontWeight.Bold,
-        fontSize = 21.sp,
-        lineHeight = 26.sp,
-        letterSpacing = (-0.3).sp
+        fontSize = 25.sp,
+        lineHeight = 31.sp,
+        letterSpacing = (-0.4).sp
     ),
     titleMedium = TextStyle(
         fontWeight = FontWeight.Bold,
-        fontSize = 15.sp,
-        lineHeight = 20.sp
+        fontSize = 18.sp,
+        lineHeight = 24.sp
     ),
     bodyMedium = TextStyle(
+        fontWeight = FontWeight.Normal,
+        fontSize = 15.5.sp,
+        lineHeight = 22.sp
+    ),
+    bodySmall = TextStyle(
         fontWeight = FontWeight.Normal,
         fontSize = 13.5.sp,
         lineHeight = 19.sp
     ),
-    bodySmall = TextStyle(
-        fontWeight = FontWeight.Normal,
-        fontSize = 11.5.sp,
-        lineHeight = 16.sp
-    ),
     labelMedium = TextStyle(
         fontWeight = FontWeight.Bold,
-        fontSize = 11.sp,
-        lineHeight = 14.sp,
-        letterSpacing = 0.6.sp
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.7.sp
     )
 )
 
 @Composable
 fun TomaClaraTheme(
     darkTheme: Boolean = false,
+    textScaleMode: TextScaleMode = TextScaleMode.NORMAL,
     content: @Composable () -> Unit
 ) {
     val target = if (darkTheme) NightTomaClaraColors else DayTomaClaraColors
-    val animSpec = tween<Color>(durationMillis = 220)
+    val animSpec = tween<Color>(durationMillis = 240)
 
     val bg by animateColorAsState(target.bg, animSpec, label = "bg")
+    val bgBottom by animateColorAsState(target.bgBottom, animSpec, label = "bgBottom")
     val card by animateColorAsState(target.card, animSpec, label = "card")
+    val dialSurface by animateColorAsState(target.dialSurface, animSpec, label = "dialSurface")
+    val dialBorder by animateColorAsState(target.dialBorder, animSpec, label = "dialBorder")
     val subtle by animateColorAsState(target.subtle, animSpec, label = "subtle")
     val text by animateColorAsState(target.text, animSpec, label = "text")
     val muted by animateColorAsState(target.muted, animSpec, label = "muted")
@@ -169,7 +218,10 @@ fun TomaClaraTheme(
 
     val animatedPalette = target.copy(
         bg = bg,
+        bgBottom = bgBottom,
         card = card,
+        dialSurface = dialSurface,
+        dialBorder = dialBorder,
         subtle = subtle,
         text = text,
         muted = muted,
@@ -215,7 +267,16 @@ fun TomaClaraTheme(
         )
     }
 
-    CompositionLocalProvider(LocalTomaClaraColors provides animatedPalette) {
+    val currentDensity = LocalDensity.current
+    val scaledDensity = Density(
+        density = currentDensity.density,
+        fontScale = (currentDensity.fontScale * textScaleMode.scaleFactor).coerceAtMost(1.6f)
+    )
+
+    CompositionLocalProvider(
+        LocalTomaClaraColors provides animatedPalette,
+        LocalDensity provides scaledDensity
+    ) {
         MaterialTheme(
             colorScheme = materialColors,
             typography = TomaClaraTypography,

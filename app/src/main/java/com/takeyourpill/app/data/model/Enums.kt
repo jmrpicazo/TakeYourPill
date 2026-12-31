@@ -60,3 +60,15 @@ enum class DefaultView(val wireValue: String) {
     @SerialName("timeline")
     TIMELINE("timeline")
 }
+
+@Serializable
+enum class TextScaleMode(val wireValue: String, val scaleFactor: Float) {
+    @SerialName("normal")
+    NORMAL("normal", 1.0f),
+
+    @SerialName("large")
+    LARGE("large", 1.12f),
+
+    @SerialName("extra_large")
+    EXTRA_LARGE("extra_large", 1.24f)
+}

@@ -57,12 +57,19 @@ fun TakeYourPillApp(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val clipboard = LocalClipboardManager.current
 
-    TomaClaraTheme(darkTheme = state.isDarkTheme) {
+    TomaClaraTheme(
+        darkTheme = state.isDarkTheme,
+        textScaleMode = state.config.escalaTexto
+    ) {
         val colors = TomaClaraTheme.colors
         Box(
             modifier = modifier
                 .fillMaxSize()
-                .background(colors.bg)
+                .background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        colors = listOf(colors.bg, colors.bgBottom)
+                    )
+                )
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 AppTopHeader(
@@ -139,6 +146,7 @@ fun TakeYourPillApp(
                                 onSetNightStart = viewModel::setNightStart,
                                 onSetDayStart = viewModel::setDayStart,
                                 onSelectDefaultView = viewModel::setDefaultView,
+                                onSelectTextScale = viewModel::setTextScale,
                                 onExportCsv = {
                                     if (onLaunchCsvExport != null) {
                                         onLaunchCsvExport("${state.currentYear}.csv")

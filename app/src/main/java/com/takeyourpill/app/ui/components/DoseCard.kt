@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -81,16 +82,16 @@ fun DoseCard(
         modifier = modifier
             .fillMaxWidth()
             .alpha(cardAlpha),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         color = containerBg,
         border = BorderStroke(if (highlighted) 2.dp else 1.dp, borderColor),
-        shadowElevation = if (colors.isDark) 2.dp else 1.dp
+        shadowElevation = if (colors.isDark) 3.dp else 2.dp
     ) {
         Row(modifier = Modifier.height(IntrinsicSize.Min)) {
             if (effectiveStatus == DoseStatus.WARNING) {
                 Box(
                     modifier = Modifier
-                        .width(4.dp)
+                        .width(5.dp)
                         .fillMaxHeight()
                         .background(colors.warn)
                 )
@@ -99,7 +100,7 @@ fun DoseCard(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(horizontal = 14.dp, vertical = 13.dp)
+                    .padding(horizontal = 16.dp, vertical = 15.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -116,10 +117,13 @@ fun DoseCard(
                         Text(
                             text = dose.scheduledTime,
                             color = timeColor,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold
+                            style = TextStyle(
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFeatureSettings = "tnum"
+                            )
                         )
-                        Spacer(modifier = Modifier.height(2.dp))
+                        Spacer(modifier = Modifier.height(3.dp))
                         Text(
                             text = dose.treatmentName,
                             color = if (effectiveStatus == DoseStatus.IGNORED || effectiveStatus == DoseStatus.OMITTED) {
@@ -127,10 +131,11 @@ fun DoseCard(
                             } else {
                                 colors.text
                             },
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold
+                            fontSize = 17.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            lineHeight = 22.sp
                         )
-                        Spacer(modifier = Modifier.height(2.dp))
+                        Spacer(modifier = Modifier.height(3.dp))
                         val metaText = when (effectiveStatus) {
                             DoseStatus.WARNING -> "${dose.dose} · No registrada a su hora"
                             DoseStatus.COMPLETED -> buildString {
@@ -146,8 +151,8 @@ fun DoseCard(
                         Text(
                             text = metaText,
                             color = colors.muted,
-                            fontSize = 11.5.sp,
-                            lineHeight = 15.sp
+                            fontSize = 13.5.sp,
+                            lineHeight = 18.sp
                         )
                     }
 
@@ -160,7 +165,8 @@ fun DoseCard(
                         )
                         DoseStatus.COMPLETED -> StatusBadge(
                             text = if (dose.isLate) "Registro tardío" else "Completada",
-                            style = BadgeStyle.GREEN
+                            style = BadgeStyle.GREEN,
+                            leadingIcon = Icons.Rounded.Check
                         )
                         DoseStatus.IGNORED -> StatusBadge(
                             text = "Alerta ignorada",
@@ -175,18 +181,21 @@ fun DoseCard(
                             onClick = { onConfirm(dose.id) },
                             containerColor = if (isFocus) colors.teal else colors.tealSoft,
                             contentColor = if (isFocus) Color.White else colors.teal,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp)
+                            minHeight = 44.dp,
+                            fontSize = 14.sp,
+                            elevation = if (isFocus) 2.dp else 0.dp,
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
                         )
                     }
                 }
 
                 if (effectiveStatus == DoseStatus.WARNING) {
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     HorizontalDivider(
                         thickness = 1.dp,
-                        color = colors.warn.copy(alpha = 0.22f)
+                        color = colors.warn.copy(alpha = 0.24f)
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -196,10 +205,12 @@ fun DoseCard(
                             onClick = { onMarkLate(dose.id) },
                             containerColor = colors.green,
                             contentColor = Color.White,
-                            cornerRadius = 10.dp,
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            cornerRadius = 12.dp,
+                            minHeight = 46.dp,
+                            fontSize = 13.5.sp,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                             leadingIcon = Icons.Rounded.Check,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(0.92f)
                         )
                         TomaClaraPillButton(
                             text = "Ignorar alerta",
@@ -207,10 +218,12 @@ fun DoseCard(
                             containerColor = colors.card,
                             contentColor = colors.text,
                             borderColor = colors.border,
-                            cornerRadius = 10.dp,
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            cornerRadius = 12.dp,
+                            minHeight = 46.dp,
+                            fontSize = 13.5.sp,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                             leadingIcon = Icons.Rounded.Close,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1.18f)
                         )
                     }
                 }
