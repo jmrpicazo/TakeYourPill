@@ -339,7 +339,9 @@ private fun TodaySphereContent(
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
-                                    .clickable { onPostponeDose(focusDose.id) }
+                                    .clickable(role = androidx.compose.ui.semantics.Role.Button) {
+                                        onPostponeDose(focusDose.id)
+                                    }
                                     .padding(horizontal = 4.dp, vertical = 2.dp)
                             )
                             Text(
@@ -349,7 +351,9 @@ private fun TodaySphereContent(
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
-                                    .clickable { onOmitDose(focusDose.id) }
+                                    .clickable(role = androidx.compose.ui.semantics.Role.Button) {
+                                        onOmitDose(focusDose.id)
+                                    }
                                     .padding(horizontal = 4.dp, vertical = 2.dp)
                             )
                         }

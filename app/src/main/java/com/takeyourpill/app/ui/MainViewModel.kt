@@ -343,6 +343,126 @@ class MainViewModel(
         }
     }
 
+    fun toggleAddMedForm() {
+        navState.update { it.copy(showAddMedForm = !it.showAddMedForm) }
+    }
+
+    fun addTreatment(name: String, dose: String, timeHhmm: String, note: String) {
+        viewModelScope.launch {
+            repository.addTreatment(
+                name = name,
+                dose = dose,
+                timeHhmm = timeHhmm,
+                note = note
+            )
+            navState.update { it.copy(showAddMedForm = false) }
+            showToast("${name.trim()} añadido a las ${timeHhmm.trim()}", canUndo = true)
+        }
+    }
+
+    fun toggleTreatmentActive(treatmentId: Long) {
+        viewModelScope.launch {
+            val treatmentName = uiState.value.treatments
+                .firstOrNull { it.treatment.id == treatmentId }
+                ?.treatment?.name
+                ?: "Medicamento"
+            val nextActive = repository.toggleTreatmentActive(treatmentId)
+            if (nextActive != null) {
+                showToast("$treatmentName ${if (nextActive) "activado" else "pausado"}", canUndo = false)
+            }
+        }
+    }
+
+    fun deleteTreatment(treatmentId: Long) {
+        viewModelScope.launch {
+            val deletedName = repository.deleteTreatment(treatmentId)
+            if (deletedName != null) {
+                showToast("$deletedName eliminado", canUndo = true)
+            }
+        }
+    }
+
+    fun selectHistoryDate(dateKey: String) {
+        navState.update {
+            it.copy(
+                selectedDateKey = dateKey,
+                highlightDoseId = null
+            )
+        }
+    }
+
+    fun calendarPrevMonth() {
+        navState.update { current ->
+            val today = clockProvider.todayDate()
+            val y = current.calendarYear ?: today.year
+            val m = current.calendarMonth ?: today.monthValue
+            val prev = java.time.YearMonth.of(y, m).minusMonths(1)
+            current.copy(calendarYear = prev.year, calendarMonth = prev.monthValue)
+        }
+    }
+
+    fun calendarNextMonth() {
+        navState.update { current ->
+            val today = clockProvider.todayDate()
+            val y = current.calendarYear ?: today.year
+            val m = current.calendarMonth ?: today.monthValue
+            val currentYm = java.time.YearMonth.of(today.year, today.monthValue)
+            val next = java.time.YearMonth.of(y, m).plusMonths(1)
+            if (!next.isAfter(currentYm)) {
+                current.copy(calendarYear = next.year, calendarMonth = next.monthValue)
+            } else {
+                current
+            }
+        }
+    }
+
+    fun calendarGoToday() {
+        val today = clockProvider.todayDate()
+        navState.update {
+            it.copy(
+                calendarYear = today.year,
+                calendarMonth = today.monthValue,
+                selectedDateKey = clockProvider.todayKey(),
+                highlightDoseId = null
+            )
+        }
+    }
+
+    fun reviewNextWarning() {
+        val state = uiState.value
+        val warningDays = DoseStatusEvaluator.warningDateKeysDescending(
+            allLogs = state.allDoseLogs,
+            todayKey = state.todayKey,
+            currentTimeHhmm = state.currentTimeHhmm,
+            graceMinutes = state.config.margenAlertaMin
+        )
+        if (warningDays.isEmpty()) return
+        val curIdx = warningDays.indexOf(state.selectedDateKey)
+        val targetKey = warningDays[(curIdx + 1) % warningDays.size]
+        val parsed = runCatching {
+            java.time.LocalDate.parse(targetKey, ClockProvider.DATE_KEY_FORMATTER)
+        }.getOrNull() ?: return
+        val firstWarning = state.allDoseLogs
+            .filter { it.dateKey == targetKey }
+            .sortedBy { TimeUtils.parseHhmmToMinutes(it.scheduledTime) }
+            .firstOrNull {
+                DoseStatusEvaluator.effectiveStatus(
+                    dose = it,
+                    todayKey = state.todayKey,
+                    currentTimeHhmm = state.currentTimeHhmm,
+                    graceMinutes = state.config.margenAlertaMin
+                ) == com.takeyourpill.app.data.model.DoseStatus.WARNING
+            }
+        navState.update {
+            it.copy(
+                calendarYear = parsed.year,
+                calendarMonth = parsed.monthValue,
+                selectedDateKey = targetKey,
+                highlightDoseId = firstWarning?.id
+            )
+        }
+    }
+
     fun showToast(message: String, canUndo: Boolean = false) {
         toastJob?.cancel()
         navState.update { it.copy(toast = ToastState(message, canUndo)) }
