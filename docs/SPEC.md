@@ -1,69 +1,87 @@
-# TomaClara — Especificación Técnica y Funcional (MVP)
+# Take Your Pill — Especificación Técnica y Funcional (`v1.2.2`)
+
+> **Última actualización:** `v1.2.2` (`versionCode = 5`, Room schema `v2`) — alineada al 100% con el código fusionado en `main`.
 
 ## 1. Visión general
-**TomaClara** es una aplicación móvil Android para el seguimiento de medicación. El objetivo del MVP es ofrecer una interfaz limpia, serena y sin fricciones, priorizando la **privacidad absoluta**: todos los datos se almacenan 100% en local, sin cuentas de usuario, sin servidores y sin rastreo.
+**Take Your Pill** es una aplicación Android nativa (**Kotlin + Jetpack Compose + Material 3**) para el seguimiento diario de medicación. Su diseño **«Calma Botánica · Accesible»** ofrece una interfaz cálida, legible y cómoda para personas mayores, priorizando la **privacidad absoluta**: todos los datos se almacenan 100% en local, sin cuentas de usuario, sin servidores, sin permisos de internet ni ubicación y sin rastreo.
 
-## 2. Principios del MVP (Qué SÍ y qué NO entra)
+## 2. Principios de producto (Qué SÍ y qué NO entra)
 - **Incluido:**
-  - Almacenamiento 100% local (base de datos relacional + `config.json`).
-  - Copias de seguridad manuales en formato `.ZIP` y exportación a `.CSV` anual (ej. `2026.csv`).
-  - 3 vistas principales en la pantalla de inicio: **Esfera (Día)**, **Esfera (Noche)** y **Línea Temporal**.
-  - Cambio de tema manual (`Día` / `Noche`) o automático basado únicamente en **umbral horario** (inicio de día y noche).
+  - Almacenamiento 100% local (base de datos **Room v2** + archivo interno `config.json`), con `android:allowBackup="false"`.
+  - Copias de seguridad manuales en formato `.ZIP` (`takeyourpill_backup_YYYYMMDD_HHmm.zip`) y exportación `.CSV` anual (`YYYY.csv`), además de restauración local vía SAF con confirmación inline.
+  - 3 vistas principales en la pantalla **Hoy**: **Esfera (Día)**, **Esfera (Noche)** y **Línea Temporal**.
+  - Cambio de tema manual (`Día` / `Noche`) o automático basado únicamente en **umbral horario** (inicio de día y noche), más selector de **Tamaño de texto** (`Normal` / `Grande` / `Muy grande`).
   - Gestión de alertas `warning` para tomas no confirmadas tras **15 minutos** de margen.
-  - Notificaciones locales, ejecución en segundo plano y soporte básico para **Android App Actions** (voz).
+  - Gestión completa de **Botiquín** (alta, edición, campo **Principio activo**, ruleta horaria de 15 en 15 min, activar/pausar y borrado con confirmación).
+  - Gestión de **Historial** mensual (lunes a domingo) con revisión secuencial de alertas y borrado de registros erróneos mediante gesto **deslizar a la izquierda** + confirmación.
+  - Pop-up de verificación obligatorio (`«¿Está usted seguro que desea eliminar?»` · **Sí** / **No**) antes de cualquier borrado en Botiquín o Historial, más **Deshacer** en toast.
+  - Notificaciones locales con acciones rápidas (`Confirmar toma` / `Posponer 15 min`), ejecución en segundo plano (`WorkManager` + `BootCompletedReceiver`) e integración con **Android App Actions** y **accesos directos dinámicos / fijables** (`androidx.core:core-google-shortcuts`).
   - Flujo de **Onboarding** de 4 pasos.
-- **Excluido (iteraciones futuras):**
-  - Cambio de tema mediante sensor de luz ambiente (lux) o efemérides solares por GPS/ubicación. **No se debe solicitar permiso de ubicación.**
-  - Sincronización en la nube o cuentas de usuario (en Ajustes aparece un interruptor informativo desactivado).
+  - **Android Adaptive Icon** moderno con arte 3D de cápsula mitad azul zafiro y mitad rojo rubí (guiño a Matrix), capa monocromo Material You e icono de barra de notificaciones dedicado.
+- **Excluido (invariantes de privacidad):**
+  - **Sin permiso de `INTERNET`** ni tráfico de red desde la app.
+  - **Sin permiso de ubicación** (`ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION`) ni efemérides solares por GPS.
+  - **Sin sensor de luz ambiente (lux)**.
+  - **Sin sincronización en la nube ni cuentas de usuario** (`sincronizacion_nube` se fuerza siempre a `false`; en Ajustes aparece un interruptor informativo desactivado).
 
 ---
 
 ## 3. Arquitectura y Modelo de Datos
 
-### 3.1. Base de datos local (4 tablas)
-Diseñar preferiblemente con SQLite / Room (en Kotlin) o Drift/SQLite (en Flutter):
+### 3.1. Base de datos local Room (`v2`, 4 tablas)
+Implementada en `TakeYourPillDatabase` (`takeyourpill.db`, esquema exportado en `app/schemas/.../1.json` y `2.json`, con migración segura `MIGRATION_1_2` que preserva todos los datos existentes al actualizar desde `v1`):
 
 1. **`treatments` (Tratamientos / Botiquín)**
-   - `id` (PK)
-   - `name` (TEXT, ej. "Ibuprofeno")
-   - `dose` (TEXT, ej. "400 mg")
-   - `note` (TEXT, ej. "Con comida")
-   - `active` (BOOLEAN)
-   - `created_at` (TIMESTAMP)
+   - `id` (`INTEGER`, PK autoincremental)
+   - `name` (`TEXT NOT NULL`, ej. `"Vitamina D"`)
+   - `active_ingredient` (`TEXT NOT NULL DEFAULT ''`, ej. `"Colecalciferol"` — añadido en migración `1 → 2`)
+   - `dose` (`TEXT NOT NULL`, ej. `"1000 UI"`)
+   - `note` (`TEXT NOT NULL DEFAULT ''`, ej. `"Con el desayuno"`)
+   - `active` (`INTEGER NOT NULL DEFAULT 1`)
+   - `created_at` (`INTEGER NOT NULL`, timestamp epoch ms)
 
 2. **`schedules` (Pautas horarias)**
-   - `id` (PK)
-   - `treatment_id` (FK -> `treatments.id`)
-   - `time_hhmm` (TEXT, ej. "14:00")
-   - `days_of_week` (TEXT/JSON, por defecto todos los días)
-   - `active` (BOOLEAN)
+   - `id` (`INTEGER`, PK autoincremental)
+   - `treatment_id` (`INTEGER NOT NULL`, FK -> `treatments.id` `ON DELETE CASCADE`)
+   - `time_hhmm` (`TEXT NOT NULL`, formato `"HH:mm"`, pasos de 15 min en la UI)
+   - `days_of_week` (`TEXT NOT NULL DEFAULT '1111111'`, máscara L-D)
+   - `active` (`INTEGER NOT NULL DEFAULT 1`)
 
 3. **`dose_logs` (Registro histórico de tomas)**
-   - `id` (PK)
-   - `treatment_id` (FK -> `treatments.id`)
-   - `schedule_id` (FK -> `schedules.id`, nullable)
-   - `date_key` (TEXT, formato `YYYY-MM-DD`)
-   - `scheduled_time` (TEXT, `HH:mm`)
-   - `status` (ENUM: `pending`, `completed`, `warning`, `ignored`, `omitted`)
-   - `is_late` (BOOLEAN, `true` si se registró tras el estado `warning`)
-   - `registered_at` (TEXT, `HH:mm`, nullable)
+   - `id` (`INTEGER`, PK autoincremental)
+   - `treatment_id` (`INTEGER`, FK -> `treatments.id` `ON DELETE SET NULL`, preserva historial si se elimina el medicamento)
+   - `schedule_id` (`INTEGER`, FK -> `schedules.id` `ON DELETE SET NULL`)
+   - `date_key` (`TEXT NOT NULL`, formato `"YYYY-MM-DD"`)
+   - `scheduled_time` (`TEXT NOT NULL`, formato `"HH:mm"`)
+   - `treatment_name` (`TEXT NOT NULL`, desnormalizado para auditoría y CSV)
+   - `dose` (`TEXT NOT NULL`)
+   - `note` (`TEXT NOT NULL DEFAULT ''`)
+   - `status` (`TEXT NOT NULL`: `pending`, `completed`, `warning`, `ignored`, `omitted`)
+   - `is_late` (`INTEGER NOT NULL DEFAULT 0`, `1` si se confirmó tras el estado `warning`)
+   - `registered_at` (`TEXT`, formato `"HH:mm"`, nullable)
 
 4. **`backups` (Metadatos de copias locales)**
-   - `id` (PK)
-   - `created_at` (TIMESTAMP)
-   - `type` (ENUM: `zip`, `csv`)
-   - `file_name` (TEXT)
-   - `status` (TEXT)
+   - `id` (`INTEGER`, PK autoincremental)
+   - `created_at` (`INTEGER NOT NULL`)
+   - `type` (`TEXT NOT NULL`: `zip` | `csv`)
+   - `file_name` (`TEXT NOT NULL`)
+   - `status` (`TEXT NOT NULL`)
 
-### 3.2. Archivo de configuración (`config.json`)
-Se persiste localmente y refleja las preferencias del usuario:
+### 3.2. Archivo de configuración interno (`config.json`)
+Se persiste localmente en el almacenamiento privado de la app (`ConfigStore`, no editable desde Ajustes) y se incluye dentro de las copias `.ZIP`:
 ```json
 {
+  "schema_version": "1.0.0",
   "tema_modo": "auto",
   "inicio_modo_noche": "20:00",
   "inicio_modo_dia": "07:30",
   "vista_predeterminada": "sphere",
+  "escala_texto": "normal",
+  "margen_alerta_min": 15,
+  "posponer_min": 15,
   "sincronizacion_nube": false,
+  "ultima_copia": null,
+  "onboarding_completado": false,
   "permisos": {
     "notificaciones": true,
     "segundo_plano": true,
@@ -73,11 +91,13 @@ Se persiste localmente y refleja las preferencias del usuario:
 ```
 - `tema_modo`: `"auto"` | `"day"` | `"night"`.
 - `vista_predeterminada`: `"sphere"` | `"timeline"`.
+- `escala_texto`: `"normal"` (`1.0×`) | `"large"` (`1.12×`) | `"extra_large"` (`1.24×`).
+- `sincronizacion_nube`: siempre `false`.
 
 ### 3.3. Estrategia de copias de seguridad
-- **Exportar CSV:** Genera `YYYY.csv` (ej. `2026.csv`) con columnas: `fecha,hora,medicamento,dosis,estado,registro_tardio`.
-- **Crear copia .ZIP:** Empaqueta la base de datos local (o su volcado CSV/SQL) junto con `config.json`.
-- **Restaurar copia:** Selector de archivos local (`.zip`, `.csv`, `.json`) con diálogo de confirmación explícita antes de sobrescribir datos.
+- **Exportar CSV:** Genera `YYYY.csv` (ej. `2026.csv`) con columnas `fecha,hora,medicamento,dosis,estado,registro_tardio`.
+- **Crear copia .ZIP:** Genera `takeyourpill_backup_YYYYMMDD_HHmm.zip` empaquetando `config.json`, `database_snapshot.json` (incluyendo `activeIngredient` con valor por defecto `""` para retrocompatibilidad con copias antiguas) y `YYYY.csv`.
+- **Restaurar copia:** Selector de archivos local (SAF para `.zip`, `.csv`, `.json`) con tarjeta de confirmación explícita inline antes de sobrescribir datos.
 
 ---
 
@@ -88,89 +108,129 @@ La navegación principal usa una **barra inferior persistente** con 3 pestañas:
 2. **Botiquín**
 3. **Historial** (muestra un badge numérico ámbar si existen tomas en estado `warning` sin resolver).
 
-El acceso a **Ajustes** se realiza mediante un icono de engranaje en la cabecera (y cuenta con botón de volver `←`).
+La cabecera superior muestra la marca **Take Your Pill** en `Hoy` y `Botiquín`, el título de la sección y el acceso a **Ajustes** mediante el icono de engranaje (con botón de volver `←`).
 
 ### 4.1. Hoy (Esfera y Línea Temporal)
-- **Cabecera:** Título de fecha (ej. `Hoy, 30 dic`), selector tipo píldora para alternar entre **Esfera** y **Línea Temporal**, botón rápido de tema Día/Noche y engranaje de **Ajustes**.
-- **Banner compacto de alertas (condicional):** Si hoy hay tomas en `warning`, aparece una tarjeta ámbar con el contador y el nombre/hora de la primera, con dos botones: `La tomé` y `Revisar` (abre Historial en el día de hoy).
-- **Vista Esfera (anillo de 8 segmentos):**
-  - El anillo tiene **siempre 8 franjas** (no 12 como un reloj) para mantener equilibrio visual y mostrar hitos de progreso diario sin ruido.
-  - Los segmentos se reparten proporcionalmente entre las tomas del día y se colorean según su estado: verde (completada), ámbar (`warning`), gris pizarra (omitida/ignorada), azul petróleo/teal (toma activa/en foco) y gris neutro (pendiente).
-  - En el centro: icono de pastilla, contador (`X de Y tomas`), nombre de la toma activa, dosis/hora, botón principal `Confirmar toma` y acciones secundarias `Posponer 15 min` y `Omitir`.
-  - Debajo de la esfera: tarjeta `Siguiente` (o `Mañana` si ya se completó el día).
+- **Cabecera:** Marca `Take Your Pill`, título de fecha (ej. `Hoy, 30 dic`), selector tipo píldora para alternar entre **Esfera** y **Línea Temporal**, botón rápido de tema Día/Noche y engranaje de **Ajustes**.
+- **Banner compacto de alertas (condicional):** Si hoy hay tomas en `warning`, aparece una tarjeta ámbar cálido con el contador y el nombre/hora de la primera, con dos botones: `La tomé` y `Revisar` (abre Historial en el día de hoy).
+- **Vista Esfera (anillo de 8 segmentos + dial cerámico):**
+  - El anillo tiene **siempre 8 franjas** (nunca 12) con halo luminoso suave en modo noche.
+  - Los segmentos se reparten proporcionalmente entre las tomas del día según su estado: verde (completada), ámbar (`warning`), gris pizarra (omitida/ignorada), azul petróleo/teal (toma activa/en foco) y gris neutro (pendiente).
+  - En el interior: dial cerámico elevado (`234 dp`) con icono, contador (`X de Y tomas`), nombre de la toma activa, dosis/hora (números tabulares) y botón principal `Confirmar toma`.
+  - Debajo del anillo: píldoras táctiles `Posponer 15 min` y `Omitir`.
+  - Debajo de las acciones: tarjeta `Siguiente` (o `Mañana` si ya se completó el día).
 - **Vista Línea Temporal:**
   - Barra de progreso diario (`Progreso diario · X%`).
-  - Lista vertical cronológica conectada por un riel con puntos de estado y tarjetas de toma interactivas.
+  - Lista vertical cronológica conectada por un riel con puntos de estado (con check en completadas) y tarjetas de toma interactivas.
 
 ### 4.2. Botiquín
-- Botón principal `+ Añadir medicamento` que despliega un formulario inline (Nombre*, Dosis*, Hora*, Indicación).
-- Lista de tratamientos con interruptor para activar/pausar y botón de eliminar.
-- Añadir o eliminar tratamientos sincroniza inmediatamente las tomas pendientes de hoy.
+- Botón principal `+ Añadir medicamento` que despliega un formulario inline (`Nuevo medicamento` / `Editar medicamento`).
+- Campos del formulario:
+  - **Nombre \*** (texto)
+  - **Principio activo** (texto opcional, ej. `Colecalciferol`)
+  - **Dosis \*** (texto, ej. `20 mg`)
+  - **Hora \*** — **Selector numérico de ruleta (`QuarterHourTimeWheelPicker`)**: dos tambores verticales con snap táctil para **Horas (`00`–`23`)** y **Minutos en intervalos de 15 minutos (`00`, `15`, `30`, `45`)** con insignia de hora en vivo. **No existe campo de texto libre para la hora.**
+  - **Indicación** (texto opcional, ej. `En ayunas`)
+- Tarjetas del listado:
+  - Medallón circular pastel con icono de medicación.
+  - Nombre en negrita, línea de **`Principio activo: <valor>`** (hasta 2 líneas sin recortes cuando está informado) y subtítulo `dosis · hora · indicación`.
+  - Controles por medicamento: interruptor **Activar/Pausar**, botón **Editar** (lápiz, precarga el formulario con todos los campos y la ruleta en la hora actual) y botón **Eliminar** (papelera).
+- Añadir, editar, activar/pausar o eliminar tratamientos sincroniza inmediatamente las tomas `PENDING` de hoy.
+- Al pulsar **Eliminar** siempre se solicita confirmación previa en pop-up (ver §4.6), preservando las tomas históricas mediante `ON DELETE SET NULL`.
 
 ### 4.3. Historial
 > **Nota importante:** En esta pantalla **NO** debe aparecer ningún bloque de copia de seguridad ni exportación.
 - **Banner superior de alertas (condicional):** Muestra el total de tomas sin confirmar acumuladas (ej. `5 tomas sin confirmar`) y botón `Revisar`, que navega secuencialmente entre los días con alertas y resalta la tarjeta correspondiente.
 - **Calendario mensual:**
-  - Semana comenzando en **Lunes** (`L M X J V S D`).
+  - Semana comenzando en **Lunes** (`L M X J V S D`), celdas táctiles de `48 dp` de altura.
   - Flechas de mes anterior/siguiente y botón rápido `Hoy`.
-  - Puntos de estado bajo cada día: verde (completa), ámbar (sin confirmar), gris (con omisiones), teal (hoy).
-  - Leyenda inferior explicativa.
+  - Puntos de estado bajo cada día: verde (completa), ámbar (sin confirmar), gris (con omisiones), teal (hoy) y leyenda inferior explicativa.
   - Los días futuros aparecen deshabilitados.
 - **Detalle del día seleccionado:**
-  - Lista cronológica de tomas del día.
-  - Las tomas en `warning` muestran el borde izquierdo ámbar y dos acciones: `La tomé` (pasa a completada con etiqueta `Registro tardío`) e `Ignorar alerta` (pasa a `Alerta ignorada`).
+  - Encabezado con fecha larga en español e indicación sutil *«Desliza un registro a la izquierda para borrarlo»*.
+  - Lista cronológica de tomas del día. Las tomas en `warning` muestran el borde izquierdo ámbar y dos acciones: `La tomé` (pasa a completada con etiqueta `Registro tardío`) e `Ignorar alerta` (pasa a `Alerta ignorada`).
+  - **Borrado de registros erróneos:** Deslizar cualquier tarjeta de registro hacia la izquierda revela un botón rojo redondeado con icono de papelera (**Borrar**). Al pulsar **Borrar**, se abre el pop-up de verificación obligatorio (§4.6) antes de eliminar el registro de `dose_logs`.
 
-### 4.4. Ajustes (Orden estricto de grupos)
-Los grupos deben mostrarse exactamente en este orden:
+### 4.4. Ajustes (3 grupos en orden estricto)
+Los grupos deben mostrarse exactamente en este orden (la antigua sección de visor JSON fue retirada de Ajustes para evitar exposición/edición manual):
 1. **Apariencia y tema**
-   - Control segmentado de 3 opciones: `Automático` | `Día` | `Noche`.
-   - Subtítulo indicando el tema activo y el motivo (manual o según hora).
+   - Control segmentado de 3 opciones: `Automático` | `Día` | `Noche`, con subtítulo del motivo activo.
    - Selectores de hora: `Inicio de modo noche` y `Inicio de modo día`.
    - `Vista predeterminada`: `Esfera` | `Línea temporal`.
-   - Nota explicativa del MVP sobre la ausencia de sensor de luz y ubicación.
+   - **`Tamaño de texto`**: control segmentado `Normal` | `Grande` | `Muy grande` (escala tipográfica inmediata `1.0×` / `1.12×` / `1.24×` persistida en `escala_texto`).
+   - Nota explicativa sobre la ausencia de sensor de luz y ubicación.
 2. **Copia de seguridad y sincronización**
    - Badge `100% local · Sin cuentas ni nube` y fecha de `Última copia`.
-   - Botones: `Exportar 2026.csv`, `Crear copia .ZIP` y `Restaurar copia` (con confirmación inline).
+   - Botones: `Exportar YYYY.csv`, `Crear copia .ZIP` y `Restaurar copia` (con confirmación inline).
    - Interruptor `Sincronización en la nube` desactivado (informativo).
 3. **Permisos e integración**
    - Interruptores: `Notificaciones de toma`, `Ejecución en segundo plano` y `Android App Actions (voz)`.
+   - Botón **«Probar comando de voz»** (ejecuta el flujo de registro por voz directamente).
+   - Botón **«Fijar acceso directo en inicio»** (invoca `requestPinShortcut` para crear un acceso directo de 1 toque en el escritorio).
+   - Tarjeta guía en 3 pasos: *Cómo activar «Ok Google, registra la toma»* (funciona también en instalaciones sideloaded sin Google Play Store).
    - Botón `Volver a ver introducción (Onboarding)`.
-4. **Configuración JSON (`config.json`)**
-   - Visor desplegable del JSON en vivo con botón `Copiar JSON`.
-
-*(Nota: En desarrollo/pruebas se puede mantener una sección de "Hora simulada" como en el mockup `index.html`, eliminable o escondida en producción).*
 
 ### 4.5. Onboarding (4 pasos)
-1. **Bienvenida:** Explicación breve de privacidad 100% local.
+1. **Bienvenida:** `Bienvenido a Take Your Pill` — explicación breve de privacidad 100% local.
 2. **Permisos esenciales:** Activación de notificaciones y segundo plano (sin ubicación).
-3. **Carga inicial:** Elegir entre usar datos de ejemplo o empezar con el botiquín vacío.
+3. **Carga inicial:** Elegir entre usar datos de ejemplo (4 tratamientos con principio activo e historial de 42 días) o empezar con el botiquín vacío.
 4. **Cierre:** Confirmación de que todo está listo.
 
-### 4.6. Feedback y deshacer
-Toda acción de estado (confirmar, marcar tardía, ignorar, omitir, posponer, añadir/eliminar) debe mostrar un **Toast/Snackbar** breve con la opción **Deshacer**.
+### 4.6. Confirmación de borrado y Deshacer
+- **Pop-up obligatorio de verificación:** Cualquier acción de borrado tanto en **Botiquín** como en **Historial** muestra un diálogo modal **«Confirmar eliminación»** con el texto **«¿Está usted seguro que desea eliminar?»**, el detalle del medicamento o registro (`Medicamento: <nombre>` / `Registro: <nombre> · <hora>`) y los botones táctiles **«No»** (cancela sin cambios) y **«Sí»** (en rojo, confirma el borrado).
+- **Red de seguridad Deshacer:** Toda acción de estado, edición o borrado confirmado (confirmar, marcar tardía, ignorar, omitir, posponer, añadir, editar, eliminar tratamiento o eliminar registro del historial) muestra un **Toast/Snackbar** breve con la opción **Deshacer**.
 
 ---
 
-## 5. Integración con Voz (Android App Actions)
-Para el comando **«registra la toma»** (sin especificar medicamento):
-- **1 toma activa o en `warning`:** Se registra inmediatamente (como tardía si aplica) y se devuelve confirmación breve con opción de deshacer.
-- **Varias tomas pendientes o en `warning`:** No adivinar; preguntar cuál registrar antes de guardar.
-- **Ninguna toma activa (la siguiente es futura):** Pedir confirmación explícita antes de adelantarla.
+## 5. Integración con Voz (Android App Actions y Accesos Directos)
+- **Registro de capacidades y accesos directos:**
+  - Estático en `res/xml/shortcuts.xml` (`actions.intent.CREATE_THING`, deep link `takeyourpill://voice/log-dose`).
+  - Dinámico mediante `androidx.core:core-google-shortcuts` (`VoiceShortcutManager`, ID `dynamic_log_dose`), sincronizado al iniciar la app y al alternar el interruptor de voz, reportando uso (`reportShortcutUsed`) cada vez que se registra una toma para aparecer en *Google → Ajustes → Asistente → Accesos directos* incluso en APKs sideloaded.
+  - Acceso directo fijable en pantalla de inicio (`ShortcutManagerCompat.requestPinShortcut`).
+- **Reglas de resolución del comando «registra la toma»** (`VoiceDoseHandler`):
+  - **1 toma activa o en `warning`:** Se registra inmediatamente (como tardía si aplica) y se muestra confirmación con opción de deshacer.
+  - **Varias tomas pendientes o en `warning`:** No adivinar; mostrar diálogo de desambiguación con lista desplazable antes de guardar.
+  - **Ninguna toma activa (la siguiente es futura):** Pedir confirmación explícita antes de adelantarla.
 
 ---
 
-## 6. Guía Visual y Paleta de Colores (Material You Sereno)
-Tomar el archivo adjunto `index.html` como **referencia visual y de interacción exacta**.
+## 6. Guía Visual, Accesibilidad e Iconografía («Calma Botánica · Accesible»)
 
+### 6.1. Paleta de colores (Día y Noche)
 | Token | Modo Día | Modo Noche | Uso |
 | :--- | :--- | :--- | :--- |
-| Fondo app | `#F6F7F3` | `#10171A` | Fondo principal |
-| Tarjeta | `#FFFFFF` | `#182226` | Contenedores y cards |
-| Sutil | `#EDF1EC` | `#202D32` | Fondos de inputs, pills |
-| Texto principal | `#1A211E` | `#ECF2F0` | Títulos y cuerpo |
-| Texto secundario | `#5B6660` | `#9BA9A4` | Metadatos y subtítulos |
-| Borde | `#E0E5DF` | `#27353B` | Divisores y bordes |
-| Verde (éxito) | `#2E9E6B` | `#3BC084` | Completada |
-| Teal (primario) | `#2A7B9B` | `#47A3C7` | Toma activa, acentos |
-| Ámbar (warning) | `#D97706` | `#F59E0B` | Sin confirmar |
-| Gris (omitida) | `#64748B` | `#94A3B8` | Omitida / ignorada |
+| Fondo superior / inferior | `#F7F5EF` → `#EEF2EC` | `#0C1418` → `#122026` | Degradado vertical de pantalla |
+| Tarjeta | `#FFFFFF` | `#172328` | Contenedores y cards |
+| Dial cerámico | `#FCFBF8` (borde `#E7E5DC`) | `#152228` (borde `#263941`) | Interior de la esfera |
+| Sutil | `#ECEFE9` | `#1F2E34` | Inputs, ruleta horaria, pills |
+| Texto principal | `#17201C` | `#F0F5F3` | Títulos y cuerpo (WCAG AA) |
+| Texto secundario | `#4B5751` | `#A6B5B0` | Metadatos y subtítulos |
+| Borde | `#DFE4DD` | `#273940` | Divisores y bordes |
+| Verde (éxito) | `#239463` | `#3CC285` | Toma completada |
+| Teal (primario) | `#1E6F91` | `#47A7CC` | Toma activa, acentos, principio activo |
+| Ámbar (`warning`) | `#C96B05` (fondo `#FEF2CC`) | `#F5A31A` | Toma sin confirmar |
+| Gris (omitida) | `#5A6A80` | `#9FB0C4` | Omitida / ignorada |
+| Rojo destructivo | `#D93F3F` | `#D93F3F` | Borrado en Historial y confirmación |
+
+### 6.2. Accesibilidad para personas mayores
+- Escala de texto configurable en Ajustes (`Normal` `1.0×`, `Grande` `1.12×`, `Muy grande` `1.24×`, con tope combinado de `1.6×`) aplicada al árbol de Compose mediante `LocalDensity`.
+- Numerales tabulares (`fontFeatureSettings = "tnum"`) en horas, contadores y calendario.
+- Áreas táctiles generosas: botones `46–52 dp`, interruptores `50×30 dp`, celdas de calendario `48 dp`, ruleta horaria de `44 dp` por fila con selección directa al toque y snap suave, más respuesta háptica en acciones clave.
+
+### 6.3. Iconografía de la aplicación
+- **Adaptive Icon (`mipmap-anydpi-v26/ic_launcher.xml` y `ic_launcher_round.xml`)**:
+  - Arte 3D minimalista con guiño a Matrix: cápsula diagonal en vidrio/cerámica partida por un anillo metálico en **azul zafiro** (mitad inferior izquierda) y **rojo rubí** (mitad superior derecha) con reflejos cáusticos sutiles sobre fondo radial obsidiana (`#0B141A`).
+  - Exportado en todas las densidades (`mdpi`, `hdpi`, `xhdpi`, `xxhdpi`, `xxxhdpi`), enmarcado en la zona segura de `66 dp` / `108 dp` con degradado suave en `foreground` para parallax limpio.
+- **Icono monocromo Material You (`drawable/ic_launcher_monochrome.xml`)**: cápsula diagonal bitono en vector puro blanco para launchers temáticos Android 13+.
+- **Icono de notificaciones (`drawable/ic_stat_pill.xml`)**: silueta monocromo blanca `24×24 dp` para la barra de estado en `DoseNotificationHelper`.
+
+---
+
+## 7. Historial de versiones
+| Versión | `versionCode` | Cambios principales |
+| :--- | :---: | :--- |
+| `1.0.0` | `1` | MVP completo (Hoy Esfera/Timeline, Botiquín, Historial, Ajustes, Backups ZIP/CSV, Notificaciones, App Actions, Onboarding). |
+| `1.1.0` | `2` | Rediseño «Calma Botánica · Accesible», `Tamaño de texto` (`escala_texto`), accesos directos dinámicos (`core-google-shortcuts`), acceso directo fijable y guía de voz en Ajustes. |
+| `1.2.0` | `3` | Renombrado a **Take Your Pill**, eliminación de la sección JSON en Ajustes, ruleta horaria `00–23` / `00-15-30-45`, campo **Principio activo** (`Room v2` + `MIGRATION_1_2`), edición de medicamentos en Botiquín y borrado deslizando a la izquierda en Historial. |
+| `1.2.1` | `4` | Pop-up obligatorio de confirmación (`«¿Está usted seguro que desea eliminar?»` · **Sí** / **No**) en cualquier borrado de Botiquín e Historial. |
+| `1.2.2` | `5` | Nuevo **Adaptive Icon** artístico 3D de cápsula azul/roja (guiño Matrix), densidades `mdpi`–`xxxhdpi`, capa monocromo Material You e icono de notificaciones `ic_stat_pill`. |
