@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,6 +27,7 @@ import com.takeyourpill.app.ui.components.TomaClaraCard
 import com.takeyourpill.app.ui.components.TomaClaraToastBanner
 import com.takeyourpill.app.ui.onboarding.OnboardingOverlay
 import com.takeyourpill.app.ui.theme.TomaClaraTheme
+import com.takeyourpill.app.ui.today.TodayScreen
 
 @Composable
 fun TakeYourPillApp(
@@ -65,9 +67,19 @@ fun TakeYourPillApp(
                         label = "tabTransition"
                     ) { tab ->
                         when (tab) {
-                            AppTab.HOY -> PlaceholderTabContent(
-                                title = "Hoy (${state.hoyView.wireValue})",
-                                subtitle = "${state.todayDoses.size} tomas programadas hoy"
+                            AppTab.HOY -> TodayScreen(
+                                hoyView = state.hoyView,
+                                todayDoses = state.todayDoses,
+                                treatments = state.treatments,
+                                todayKey = state.todayKey,
+                                currentTimeHhmm = state.currentTimeHhmm,
+                                graceMinutes = state.config.margenAlertaMin,
+                                onConfirmDose = viewModel::confirmDose,
+                                onMarkLate = viewModel::markDoseLate,
+                                onIgnoreWarning = viewModel::ignoreWarning,
+                                onPostponeDose = viewModel::postponeDose,
+                                onOmitDose = viewModel::omitDose,
+                                onReviewTodayWarnings = viewModel::goToTodayHistory
                             )
                             AppTab.BOTIQUIN -> PlaceholderTabContent(
                                 title = "Botiquín",
@@ -97,6 +109,7 @@ fun TakeYourPillApp(
                 onUndo = viewModel::undoLastAction,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
                     .padding(bottom = 78.dp)
             )
 

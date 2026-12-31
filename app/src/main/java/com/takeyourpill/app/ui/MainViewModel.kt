@@ -281,6 +281,68 @@ class MainViewModel(
         }
     }
 
+    fun confirmDose(doseId: Long) {
+        viewModelScope.launch {
+            val updated = repository.confirmDose(doseId, isLate = false)
+            if (updated != null) {
+                navState.update { it.copy(highlightDoseId = null) }
+                showToast("${updated.treatmentName} confirmada", canUndo = true)
+            }
+        }
+    }
+
+    fun markDoseLate(doseId: Long) {
+        viewModelScope.launch {
+            val updated = repository.confirmDose(doseId, isLate = true)
+            if (updated != null) {
+                navState.update { it.copy(highlightDoseId = null) }
+                showToast("${updated.treatmentName} marcada como tomada", canUndo = true)
+            }
+        }
+    }
+
+    fun ignoreWarning(doseId: Long) {
+        viewModelScope.launch {
+            val updated = repository.ignoreWarning(doseId)
+            if (updated != null) {
+                navState.update { it.copy(highlightDoseId = null) }
+                showToast("Alerta de ${updated.treatmentName} ignorada", canUndo = true)
+            }
+        }
+    }
+
+    fun postponeDose(doseId: Long) {
+        viewModelScope.launch {
+            val updated = repository.postponeDose(doseId)
+            if (updated != null) {
+                showToast("${updated.treatmentName} pospuesta a las ${updated.scheduledTime}", canUndo = true)
+            }
+        }
+    }
+
+    fun omitDose(doseId: Long) {
+        viewModelScope.launch {
+            val updated = repository.omitDose(doseId)
+            if (updated != null) {
+                showToast("${updated.treatmentName} omitida", canUndo = true)
+            }
+        }
+    }
+
+    fun goToTodayHistory() {
+        val today = clockProvider.todayDate()
+        navState.update {
+            it.copy(
+                activeTab = AppTab.HISTORIAL,
+                lastMainTab = AppTab.HISTORIAL,
+                selectedDateKey = clockProvider.todayKey(),
+                calendarYear = today.year,
+                calendarMonth = today.monthValue,
+                highlightDoseId = null
+            )
+        }
+    }
+
     fun showToast(message: String, canUndo: Boolean = false) {
         toastJob?.cancel()
         navState.update { it.copy(toast = ToastState(message, canUndo)) }

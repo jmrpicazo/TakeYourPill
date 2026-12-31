@@ -10,8 +10,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -96,7 +96,7 @@ val NightTomaClaraColors = TomaClaraColors(
     dangerSoft = Color(0x33DC2626)
 )
 
-val LocalTomaClaraColors = staticCompositionLocalOf { DayTomaClaraColors }
+val LocalTomaClaraColors = compositionLocalOf { DayTomaClaraColors }
 
 object TomaClaraTheme {
     val colors: TomaClaraColors
