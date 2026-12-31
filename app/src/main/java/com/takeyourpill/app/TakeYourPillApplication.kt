@@ -1,6 +1,7 @@
 package com.takeyourpill.app
 
 import android.app.Application
+import com.takeyourpill.app.data.backup.BackupManager
 import com.takeyourpill.app.data.local.ConfigStore
 import com.takeyourpill.app.data.local.TakeYourPillDatabase
 import com.takeyourpill.app.data.repository.TakeYourPillRepository
@@ -25,6 +26,15 @@ class TakeYourPillApplication : Application() {
             database = database,
             configStore = configStore,
             clockProvider = clockProvider
+        )
+    }
+
+    val backupManager: BackupManager by lazy {
+        BackupManager(
+            repository = repository,
+            configStore = configStore,
+            clockProvider = clockProvider,
+            localBackupsDir = File(filesDir, "backups")
         )
     }
 }

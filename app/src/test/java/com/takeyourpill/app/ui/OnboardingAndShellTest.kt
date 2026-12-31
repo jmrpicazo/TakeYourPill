@@ -111,7 +111,7 @@ class OnboardingAndShellTest {
         composeRule.onNodeWithText("+ Añadir medicamento").assertIsDisplayed()
 
         composeRule.onNodeWithContentDescription("Ajustes").performClick()
-        composeRule.onNodeWithText("Privacidad 100% local").assertIsDisplayed()
+        composeRule.onNodeWithText("APARIENCIA Y TEMA").assertIsDisplayed()
 
         composeRule.onNodeWithContentDescription("Volver").performClick()
         composeRule.onNodeWithText("+ Añadir medicamento").assertIsDisplayed()

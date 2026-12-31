@@ -6,37 +6,39 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.takeyourpill.app.ui.cabinet.CabinetScreen
 import com.takeyourpill.app.ui.components.AppBottomNavBar
 import com.takeyourpill.app.ui.components.AppTopHeader
-import com.takeyourpill.app.ui.components.TomaClaraCard
 import com.takeyourpill.app.ui.components.TomaClaraToastBanner
 import com.takeyourpill.app.ui.history.HistoryScreen
 import com.takeyourpill.app.ui.onboarding.OnboardingOverlay
+import com.takeyourpill.app.ui.settings.SettingsScreen
 import com.takeyourpill.app.ui.theme.TomaClaraTheme
 import com.takeyourpill.app.ui.today.TodayScreen
 
 @Composable
 fun TakeYourPillApp(
     viewModel: MainViewModel,
+    onLaunchCsvExport: ((suggestedFileName: String) -> Unit)? = null,
+    onLaunchZipExport: ((suggestedFileName: String) -> Unit)? = null,
+    onLaunchRestorePicker: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val clipboard = LocalClipboardManager.current
 
     TomaClaraTheme(darkTheme = state.isDarkTheme) {
         val colors = TomaClaraTheme.colors
@@ -110,9 +112,43 @@ fun TakeYourPillApp(
                                 onMarkLate = viewModel::markDoseLate,
                                 onIgnoreWarning = viewModel::ignoreWarning
                             )
-                            AppTab.AJUSTES -> PlaceholderTabContent(
-                                title = "Ajustes",
-                                subtitle = "Privacidad 100% local"
+                            AppTab.AJUSTES -> SettingsScreen(
+                                config = state.config,
+                                currentTimeHhmm = state.currentTimeHhmm,
+                                currentYear = state.currentYear,
+                                configJsonText = state.configJsonText,
+                                pendingRestoreFileName = state.pendingRestoreFileName,
+                                onSelectThemeMode = viewModel::setThemeMode,
+                                onSetNightStart = viewModel::setNightStart,
+                                onSetDayStart = viewModel::setDayStart,
+                                onSelectDefaultView = viewModel::setDefaultView,
+                                onExportCsv = {
+                                    if (onLaunchCsvExport != null) {
+                                        onLaunchCsvExport("${state.currentYear}.csv")
+                                    } else {
+                                        viewModel.exportCsvLocally()
+                                    }
+                                },
+                                onCreateZipBackup = {
+                                    if (onLaunchZipExport != null) {
+                                        onLaunchZipExport(viewModel.suggestedZipFileName())
+                                    } else {
+                                        viewModel.createLocalZipBackup()
+                                    }
+                                },
+                                onRequestRestoreFile = {
+                                    onLaunchRestorePicker?.invoke()
+                                },
+                                onConfirmRestore = viewModel::confirmPendingRestore,
+                                onCancelRestore = viewModel::cancelPendingRestore,
+                                onToggleNotifications = viewModel::setNotificationsEnabled,
+                                onToggleBackground = viewModel::setBackgroundEnabled,
+                                onToggleAppActions = viewModel::setAppActionsEnabled,
+                                onOpenOnboarding = viewModel::openOnboarding,
+                                onCopyJson = { jsonText ->
+                                    clipboard.setText(AnnotatedString(jsonText))
+                                    viewModel.showToast("config.json copiado al portapapeles", canUndo = false)
+                                }
                             )
                         }
                     }
@@ -146,36 +182,6 @@ fun TakeYourPillApp(
                     onNext = viewModel::onboardingNext,
                     onSkip = viewModel::skipOnboarding,
                     onFinish = viewModel::finishOnboarding
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PlaceholderTabContent(
-    title: String,
-    subtitle: String
-) {
-    val colors = TomaClaraTheme.colors
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        TomaClaraCard {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    text = title,
-                    color = colors.text,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = subtitle,
-                    color = colors.muted,
-                    fontSize = 12.5.sp
                 )
             }
         }
