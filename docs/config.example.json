@@ -10,8 +10,8 @@
   "ultima_copia": null,
   "onboarding_completado": false,
   "permisos": {
-    "notificaciones": false,
-    "segundo_plano": false,
+    "notificaciones": true,
+    "segundo_plano": true,
     "app_actions_voz": true
   }
 }

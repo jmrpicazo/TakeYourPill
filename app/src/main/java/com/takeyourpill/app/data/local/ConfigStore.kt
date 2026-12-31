@@ -46,6 +46,7 @@ class ConfigStore(
         configFile.writeText(json.encodeToString(sanitized), Charsets.UTF_8)
     }
 
+    @Synchronized
     fun update(transform: (AppConfig) -> AppConfig): AppConfig {
         val next = transform(_config.value).copy(sincronizacionNube = false)
         writeToDisk(next)
@@ -53,6 +54,7 @@ class ConfigStore(
         return next
     }
 
+    @Synchronized
     fun replace(newConfig: AppConfig): AppConfig {
         val sanitized = newConfig.copy(sincronizacionNube = false)
         writeToDisk(sanitized)

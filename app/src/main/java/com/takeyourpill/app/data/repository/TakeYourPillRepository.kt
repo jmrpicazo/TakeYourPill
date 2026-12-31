@@ -141,20 +141,24 @@ class TakeYourPillRepository(
                     active = true
                 )
             )
-            doseLogDao.insert(
-                DoseLogEntity(
-                    treatmentId = createdTreatmentId,
-                    scheduleId = scheduleId,
-                    dateKey = todayKey,
-                    scheduledTime = timeHhmm.trim(),
-                    treatmentName = name.trim(),
-                    dose = dose.trim(),
-                    note = cleanNote,
-                    status = DoseStatus.PENDING,
-                    isLate = false,
-                    registeredAt = null
+            val dayOfWeekIndex = clockProvider.todayDate().dayOfWeek.value - 1
+            val scheduledToday = daysOfWeek.length < 7 || daysOfWeek[dayOfWeekIndex] == '1'
+            if (scheduledToday) {
+                doseLogDao.insert(
+                    DoseLogEntity(
+                        treatmentId = createdTreatmentId,
+                        scheduleId = scheduleId,
+                        dateKey = todayKey,
+                        scheduledTime = timeHhmm.trim(),
+                        treatmentName = name.trim(),
+                        dose = dose.trim(),
+                        note = cleanNote,
+                        status = DoseStatus.PENDING,
+                        isLate = false,
+                        registeredAt = null
+                    )
                 )
-            )
+            }
         }
         return createdTreatmentId
     }

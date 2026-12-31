@@ -53,7 +53,7 @@ data class ScheduleEntity(
             entity = TreatmentEntity::class,
             parentColumns = ["id"],
             childColumns = ["treatment_id"],
-            onDelete = ForeignKey.CASCADE
+            onDelete = ForeignKey.SET_NULL
         ),
         ForeignKey(
             entity = ScheduleEntity::class,
@@ -73,7 +73,7 @@ data class DoseLogEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0L,
     @ColumnInfo(name = "treatment_id")
-    val treatmentId: Long,
+    val treatmentId: Long? = null,
     @ColumnInfo(name = "schedule_id")
     val scheduleId: Long? = null,
     @ColumnInfo(name = "date_key")

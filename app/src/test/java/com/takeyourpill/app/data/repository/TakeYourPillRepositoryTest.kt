@@ -130,4 +130,45 @@ class TakeYourPillRepositoryTest {
         val omitted = repository.omitDose(reverted.id)
         assertEquals(DoseStatus.OMITTED, omitted?.status)
     }
+
+    @Test
+    fun deleteTreatmentPreservesHistoricalLogsAndRemovesOnlyTodaysPendingDose() = runTest {
+        repository.seedSampleData()
+        // Treatment 3 is Ibuprofeno (14:00, pending today, plus 42 days of historical logs)
+        val allBefore = repository.observeAllDoseLogs().first()
+        val ibuHistoryBefore = allBefore.filter { it.treatmentName == "Ibuprofeno" && it.dateKey < clock.todayKey() }
+        assertTrue(ibuHistoryBefore.isNotEmpty())
+        assertTrue(allBefore.any { it.treatmentName == "Ibuprofeno" && it.dateKey == clock.todayKey() && it.status == DoseStatus.PENDING })
+
+        val deletedName = repository.deleteTreatment(3L)
+        assertEquals("Ibuprofeno", deletedName)
+
+        val allAfter = repository.observeAllDoseLogs().first()
+        val ibuTodayAfter = allAfter.filter { it.treatmentName == "Ibuprofeno" && it.dateKey == clock.todayKey() }
+        val ibuHistoryAfter = allAfter.filter { it.treatmentName == "Ibuprofeno" && it.dateKey < clock.todayKey() }
+
+        // Today's pending dose removed; historical logs preserved with treatmentId = null
+        assertTrue(ibuTodayAfter.isEmpty())
+        assertEquals(ibuHistoryBefore.size, ibuHistoryAfter.size)
+        assertTrue(ibuHistoryAfter.all { it.treatmentId == null })
+
+        // Undo restores treatment and today's pending dose
+        assertTrue(repository.undoLastAction())
+        val allRestored = repository.observeAllDoseLogs().first()
+        assertEquals(allBefore.size, allRestored.size)
+        assertTrue(repository.observeTreatments().first().any { it.treatment.id == 3L })
+    }
+
+    @Test
+    fun addTreatmentRespectsDaysOfWeekMaskForToday() = runTest {
+        // 2026-12-30 is Wednesday (index 2 in Monday=0..Sunday=6)
+        repository.addTreatment(
+            name = "Vitamina B12",
+            dose = "1000 mcg",
+            timeHhmm = "09:00",
+            note = "Solo lunes",
+            daysOfWeek = "1000000"
+        )
+        assertTrue(repository.observeDoseLogsByDate(clock.todayKey()).first().isEmpty())
+    }
 }

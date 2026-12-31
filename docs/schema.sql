@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS schedules (
 -- 3. Registro histórico de tomas (desnormaliza nombre/dosis/nota para auditoría y CSV rápido)
 CREATE TABLE IF NOT EXISTS dose_logs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    treatment_id INTEGER NOT NULL,
+    treatment_id INTEGER,
     schedule_id INTEGER,
     date_key TEXT NOT NULL,                 -- formato 'YYYY-MM-DD'
     scheduled_time TEXT NOT NULL,           -- formato 'HH:mm'
@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS dose_logs (
     ),
     is_late INTEGER NOT NULL DEFAULT 0,     -- 1 si se confirmó tras pasar a estado warning (>15 min)
     registered_at TEXT,                     -- formato 'HH:mm' opcional del momento de confirmación
-    FOREIGN KEY (treatment_id) REFERENCES treatments(id) ON DELETE CASCADE,
+    FOREIGN KEY (treatment_id) REFERENCES treatments(id) ON DELETE SET NULL,
     FOREIGN KEY (schedule_id) REFERENCES schedules(id) ON DELETE SET NULL
 );
 
