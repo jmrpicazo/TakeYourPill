@@ -252,7 +252,7 @@ class BackupManager(
         }
 
         if (dbSnapshot == null && restoredConfig == null) {
-            throw IllegalArgumentException("El archivo .ZIP no contiene datos válidos de TomaClara")
+            throw IllegalArgumentException("El archivo .ZIP no contiene datos válidos de Take Your Pill")
         }
 
         val updatedConfig = (restoredConfig ?: repository.config.value).copy(
@@ -355,7 +355,7 @@ class BackupManager(
     fun defaultZipFileName(): String {
         val date = clockProvider.todayKey().replace("-", "")
         val time = clockProvider.currentTimeHhmm().replace(":", "")
-        return "tomaclara_backup_${date}_$time.zip"
+        return "takeyourpill_backup_${date}_$time.zip"
     }
 
     private fun statusLabelEs(status: DoseStatus): String = when (status) {

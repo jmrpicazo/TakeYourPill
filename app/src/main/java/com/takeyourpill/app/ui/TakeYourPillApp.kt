@@ -28,8 +28,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,7 +54,6 @@ fun TakeYourPillApp(
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val clipboard = LocalClipboardManager.current
 
     TomaClaraTheme(
         darkTheme = state.isDarkTheme,
@@ -141,7 +138,6 @@ fun TakeYourPillApp(
                                 config = state.config,
                                 currentTimeHhmm = state.currentTimeHhmm,
                                 currentYear = state.currentYear,
-                                configJsonText = state.configJsonText,
                                 pendingRestoreFileName = state.pendingRestoreFileName,
                                 onSelectThemeMode = viewModel::setThemeMode,
                                 onSetNightStart = viewModel::setNightStart,
@@ -181,11 +177,7 @@ fun TakeYourPillApp(
                                         viewModel.showToast("Acceso directo «Registrar toma» listo", canUndo = false)
                                     }
                                 },
-                                onOpenOnboarding = viewModel::openOnboarding,
-                                onCopyJson = { jsonText ->
-                                    clipboard.setText(AnnotatedString(jsonText))
-                                    viewModel.showToast("config.json copiado al portapapeles", canUndo = false)
-                                }
+                                onOpenOnboarding = viewModel::openOnboarding
                             )
                         }
                     }

@@ -9,6 +9,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -99,12 +101,19 @@ class SettingsScreenTest {
         composeRule.onNodeWithContentDescription("Ajustes").performClick()
         composeRule.waitForIdle()
 
-        // Verify strict SPEC §4.4 group order (1 -> 2 -> 3 -> 4) by unclipped Y position
+        // Verify strict 3-group order (1 -> 2 -> 3) and absence of JSON config section
         val y1 = composeRule.onNodeWithText("APARIENCIA Y TEMA").fetchSemanticsNode().positionInRoot.y
         val y2 = composeRule.onNodeWithText("COPIA DE SEGURIDAD Y SINCRONIZACIÓN").fetchSemanticsNode().positionInRoot.y
         val y3 = composeRule.onNodeWithText("PERMISOS E INTEGRACIÓN").fetchSemanticsNode().positionInRoot.y
-        val y4 = composeRule.onNodeWithText("CONFIGURACIÓN JSON (CONFIG.JSON)").fetchSemanticsNode().positionInRoot.y
-        assertTrue("Settings groups must strictly follow SPEC §4.4 order ($y1, $y2, $y3, $y4)", y1 < y2 && y2 < y3 && y3 < y4)
+        assertTrue("Settings groups must follow 1 -> 2 -> 3 order ($y1, $y2, $y3)", y1 < y2 && y2 < y3)
+        assertTrue(
+            "JSON section must not appear in Settings",
+            composeRule.onAllNodesWithText("CONFIGURACIÓN JSON (CONFIG.JSON)").fetchSemanticsNodes().isEmpty()
+        )
+        assertTrue(
+            "Copiar JSON button must not appear in Settings",
+            composeRule.onAllNodesWithText("Copiar JSON").fetchSemanticsNodes().isEmpty()
+        )
 
         // Top controls visible & capture Day snapshot
         composeRule.onNodeWithText("Automático").assertIsDisplayed()
@@ -132,8 +141,8 @@ class SettingsScreenTest {
         composeRule.onNodeWithText("Exportar 2026.csv").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Crear copia .ZIP").performScrollTo().assertIsDisplayed()
 
-        // Scroll to bottom sections (Permissions + JSON viewer) and capture snapshot
-        composeRule.onNodeWithText("Copiar JSON").performScrollTo().assertIsDisplayed()
+        // Scroll to bottom section (Permissions & Voice) and capture snapshot
+        composeRule.onNodeWithText("Volver a ver introducción (Onboarding)").performScrollTo().assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/snapshots/ajustes_bottom_day.png")
 
         // Create local ZIP backup -> toast appears and ultima_copia updates
@@ -142,22 +151,15 @@ class SettingsScreenTest {
             composeRule.onAllNodesWithText("Copia .ZIP creada localmente").fetchSemanticsNodes().isNotEmpty()
         }
 
-        // Toggle JSON collapse / expand (scroll bottom first so Ocultar is well above any toast)
-        composeRule.onNodeWithText("Copiar JSON").performScrollTo()
-        composeRule.onNodeWithText("Ocultar").performClick()
-        composeRule.onNodeWithText("Mostrar").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Mostrar").performClick()
-        composeRule.onNodeWithText("Copiar JSON").performScrollTo().assertIsDisplayed()
-
         // Stage a restore file and verify inline confirmation box
         val zipBytes = runBlocking { backupManager.buildZipBackupBytes() }
-        viewModel.stageRestorePayload("tomaclara_test.zip", zipBytes)
+        viewModel.stageRestorePayload("takeyourpill_test.zip", zipBytes)
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText("¿Restaurar desde tomaclara_test.zip?").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("¿Restaurar desde takeyourpill_test.zip?").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("Confirmar").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText("Copia restaurada desde tomaclara_test.zip").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Copia restaurada desde takeyourpill_test.zip").fetchSemanticsNodes().isNotEmpty()
         }
 
         // Verify voice tester, pin shortcut button, and Assistant setup guide in Group 3
@@ -165,8 +167,13 @@ class SettingsScreenTest {
         composeRule.onNodeWithText("Fijar acceso directo en inicio").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Cómo activar «Ok Google, registra la toma»").performScrollTo().assertIsDisplayed()
 
-        // Verify relaunching Onboarding from Settings works
-        composeRule.onNodeWithText("Volver a ver introducción (Onboarding)").performScrollTo().performClick()
-        composeRule.onNodeWithText("Bienvenido a TomaClara").assertIsDisplayed()
+        // Verify relaunching Onboarding from Settings works (scroll fully to bottom clearance above the floating toast)
+        composeRule.onNodeWithText("Volver a ver introducción (Onboarding)").performScrollTo()
+        composeRule.onRoot().performTouchInput { swipeUp(startY = centerY, endY = top) }
+        composeRule.onNodeWithText("Volver a ver introducción (Onboarding)").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("Bienvenido a Take Your Pill").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Bienvenido a Take Your Pill").assertIsDisplayed()
     }
 }

@@ -1,4 +1,4 @@
-# TakeYourPill (TomaClara)
+# Take Your Pill
 
 Aplicación Android nativa (**Kotlin + Jetpack Compose + Material 3**) para el seguimiento diario de medicación, con **privacidad 100% local** (sin cuentas, sin nube, sin permiso de ubicación ni internet y sin sensor de luz ambiente).
 

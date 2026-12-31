@@ -75,7 +75,7 @@ class OnboardingAndShellTest {
         }
 
         // Step 1: Welcome
-        composeRule.onNodeWithText("Bienvenido a TomaClara").assertIsDisplayed()
+        composeRule.onNodeWithText("Bienvenido a Take Your Pill").assertIsDisplayed()
         composeRule.onNodeWithText("1/4").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/snapshots/onboarding_step1_day.png")
 
@@ -135,7 +135,7 @@ class OnboardingAndShellTest {
                 )
             }
         }
-        composeRule.onNodeWithText("Bienvenido a TomaClara").assertIsDisplayed()
+        composeRule.onNodeWithText("Bienvenido a Take Your Pill").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/snapshots/onboarding_step1_night.png")
     }
 }

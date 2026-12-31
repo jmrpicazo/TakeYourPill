@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">TomaClara</string>
+    <string name="app_name">Take Your Pill</string>
     <string name="shortcut_log_dose_short">Registrar toma</string>
-    <string name="shortcut_log_dose_long">Registrar la toma actual en TomaClara</string>
+    <string name="shortcut_log_dose_long">Registrar la toma actual en Take Your Pill</string>
 </resources>

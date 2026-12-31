@@ -91,7 +91,6 @@ data class MainUiState(
     val activeTab: AppTab = AppTab.HOY,
     val hoyView: DefaultView = DefaultView.SPHERE,
     val config: AppConfig = AppConfig(),
-    val configJsonText: String = "",
     val isDarkTheme: Boolean = false,
     val todayKey: String = "",
     val currentTimeHhmm: String = "12:00",
@@ -151,7 +150,6 @@ class MainViewModel(
             activeTab = nav.activeTab,
             hoyView = nav.hoyViewOverride ?: config.vistaPredeterminada,
             config = config,
-            configJsonText = repository.getConfigJson(),
             isDarkTheme = isDark,
             todayKey = todayKey,
             currentTimeHhmm = nowHhmm,
@@ -178,7 +176,6 @@ class MainViewModel(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = MainUiState(
             config = repository.config.value,
-            configJsonText = repository.getConfigJson(),
             isDarkTheme = ThemeResolver.isDarkTheme(
                 repository.config.value,
                 clockProvider.currentTimeHhmm()
@@ -525,7 +522,7 @@ class MainViewModel(
     }
 
     fun suggestedZipFileName(): String =
-        backupManager?.defaultZipFileName() ?: "tomaclara_backup.zip"
+        backupManager?.defaultZipFileName() ?: "takeyourpill_backup.zip"
 
     fun exportCsvToStream(outputStream: OutputStream) {
         val manager = backupManager ?: return
