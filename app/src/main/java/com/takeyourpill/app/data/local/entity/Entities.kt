@@ -17,6 +17,14 @@ data class TreatmentEntity(
     val name: String,
     @ColumnInfo(name = "active_ingredient", defaultValue = "")
     val activeIngredient: String = "",
+    @ColumnInfo(name = "national_code", defaultValue = "")
+    val nationalCode: String = "",
+    @ColumnInfo(name = "manufacturer", defaultValue = "")
+    val manufacturer: String = "",
+    @ColumnInfo(name = "pharmaceutical_form", defaultValue = "")
+    val pharmaceuticalForm: String = "",
+    @ColumnInfo(name = "image_local_path", defaultValue = "")
+    val imageLocalPath: String = "",
     val dose: String,
     val note: String = "",
     val active: Boolean = true,
@@ -113,6 +121,15 @@ data class TreatmentWithSchedules(
     )
     val schedules: List<ScheduleEntity>
 ) {
+    val sortedTimes: List<String>
+        get() = schedules
+            .map { it.timeHhmm }
+            .distinct()
+            .sorted()
+
     val primaryTime: String
-        get() = schedules.minByOrNull { it.timeHhmm }?.timeHhmm ?: "08:00"
+        get() = sortedTimes.firstOrNull() ?: "08:00"
+
+    val formattedTimes: String
+        get() = sortedTimes.ifEmpty { listOf(primaryTime) }.joinToString(" · ")
 }

@@ -26,8 +26,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.VerifiedUser
@@ -59,6 +61,8 @@ fun OnboardingOverlay(
     dataChoice: OnboardingDataChoice,
     onToggleNotifications: (Boolean) -> Unit,
     onToggleBackground: (Boolean) -> Unit,
+    onToggleAppActions: (Boolean) -> Unit,
+    onToggleCamera: (Boolean) -> Unit,
     onSelectDataChoice: (OnboardingDataChoice) -> Unit,
     onPrev: () -> Unit,
     onNext: () -> Unit,
@@ -149,7 +153,9 @@ fun OnboardingOverlay(
                     2 -> OnboardingStepPermissions(
                         permissions = permissions,
                         onToggleNotifications = onToggleNotifications,
-                        onToggleBackground = onToggleBackground
+                        onToggleBackground = onToggleBackground,
+                        onToggleAppActions = onToggleAppActions,
+                        onToggleCamera = onToggleCamera
                     )
                     3 -> OnboardingStepInitialData(
                         selected = dataChoice,
@@ -233,10 +239,17 @@ private fun OnboardingStepWelcome() {
 private fun OnboardingStepPermissions(
     permissions: PermissionsConfig,
     onToggleNotifications: (Boolean) -> Unit,
-    onToggleBackground: (Boolean) -> Unit
+    onToggleBackground: (Boolean) -> Unit,
+    onToggleAppActions: (Boolean) -> Unit,
+    onToggleCamera: (Boolean) -> Unit
 ) {
     val colors = TomaClaraTheme.colors
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = 8.dp)
+    ) {
         Text(
             text = "Permisos esenciales",
             color = colors.text,
@@ -246,69 +259,79 @@ private fun OnboardingStepPermissions(
         )
         Spacer(modifier = Modifier.height(10.dp))
         Text(
-            text = "Activa lo necesario para recibir avisos puntuales. No pedimos ubicación.",
+            text = "Activa lo que necesites para avisos, registro por voz o escaneo de cajas. Nunca pedimos ubicación.",
             color = colors.muted,
-            fontSize = 15.5.sp,
-            lineHeight = 23.sp
+            fontSize = 15.sp,
+            lineHeight = 22.sp
         )
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(16.dp))
         TomaClaraCard {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Notificaciones",
-                        color = colors.text,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "Recordatorios de toma",
-                        color = colors.muted,
-                        fontSize = 13.5.sp
-                    )
-                }
-                TomaClaraSwitch(
-                    checked = permissions.notificaciones,
-                    onCheckedChange = onToggleNotifications,
-                    contentDescriptionText = "Notificaciones"
-                )
-            }
+            OnboardingPermissionRow(
+                title = "Notificaciones",
+                subtitle = "Recordatorios puntuales de toma",
+                checked = permissions.notificaciones,
+                onCheckedChange = onToggleNotifications
+            )
             HorizontalDivider(thickness = 1.dp, color = colors.border)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Segundo plano",
-                        color = colors.text,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "Alertas siempre a tiempo",
-                        color = colors.muted,
-                        fontSize = 13.5.sp
-                    )
-                }
-                TomaClaraSwitch(
-                    checked = permissions.segundoPlano,
-                    onCheckedChange = onToggleBackground,
-                    contentDescriptionText = "Segundo plano"
-                )
-            }
+            OnboardingPermissionRow(
+                title = "Segundo plano",
+                subtitle = "Alertas siempre a tiempo",
+                checked = permissions.segundoPlano,
+                onCheckedChange = onToggleBackground
+            )
+            HorizontalDivider(thickness = 1.dp, color = colors.border)
+            OnboardingPermissionRow(
+                title = "Voz (Gemini / Asistente)",
+                subtitle = "Di «Ok Google, registra la toma»",
+                checked = permissions.appActionsVoz,
+                onCheckedChange = onToggleAppActions
+            )
+            HorizontalDivider(thickness = 1.dp, color = colors.border)
+            OnboardingPermissionRow(
+                title = "Cámara (opcional)",
+                subtitle = "Escanear códigos de barras en Botiquín",
+                checked = permissions.camara,
+                onCheckedChange = onToggleCamera
+            )
         }
+    }
+}
+
+@Composable
+private fun OnboardingPermissionRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    val colors = TomaClaraTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = colors.text,
+                fontSize = 15.5.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = subtitle,
+                color = colors.muted,
+                fontSize = 13.sp
+            )
+        }
+        Spacer(modifier = Modifier.width(10.dp))
+        TomaClaraSwitch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            contentDescriptionText = title
+        )
     }
 }
 

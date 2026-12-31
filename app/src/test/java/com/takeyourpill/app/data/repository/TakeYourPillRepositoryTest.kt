@@ -289,4 +289,116 @@ class TakeYourPillRepositoryTest {
         cursor.close()
         helper.close()
     }
+
+    @Test
+    fun multiScheduleTreatmentCreatesNDailyDosesReconcilesEditsPreservingCompletedAndSupportsUndo() = runTest {
+        val id = repository.addTreatment(
+            name = "Amoxicilina",
+            dose = "500 mg",
+            timesHhmm = listOf("08:00", "16:00", "23:45"),
+            note = "Cada 8 horas",
+            activeIngredient = "Amoxicilina trihidrato",
+            nationalCode = "654321",
+            manufacturer = "Laboratorios Cinfa",
+            pharmaceuticalForm = "Cápsulas"
+        )
+
+        val created = repository.observeTreatments().first().first { it.treatment.id == id }
+        assertEquals(listOf("08:00", "16:00", "23:45"), created.sortedTimes)
+        assertEquals("654321", created.treatment.nationalCode)
+        assertEquals("Laboratorios Cinfa", created.treatment.manufacturer)
+
+        val todayLogs = repository.observeDoseLogsByDate(clock.todayKey()).first()
+        assertEquals(3, todayLogs.size)
+
+        // Confirm 08:00 dose
+        val morningDose = todayLogs.first { it.scheduledTime == "08:00" }
+        repository.confirmDose(morningDose.id)
+
+        // Edit treatment to 2 daily schedules (keep 08:00, remove 16:00 & 23:45, add 20:00)
+        val updated = repository.updateTreatment(
+            treatmentId = id,
+            name = "Amoxicilina",
+            activeIngredient = "Amoxicilina trihidrato",
+            dose = "500 mg",
+            timesHhmm = listOf("08:00", "20:00"),
+            note = "Cada 12 horas",
+            nationalCode = "654321",
+            manufacturer = "Laboratorios Cinfa",
+            pharmaceuticalForm = "Cápsulas"
+        )
+        assertTrue(updated)
+
+        val afterEdit = repository.observeTreatments().first().first { it.treatment.id == id }
+        assertEquals(listOf("08:00", "20:00"), afterEdit.sortedTimes)
+
+        val logsAfterEdit = repository.observeDoseLogsByDate(clock.todayKey()).first()
+        assertEquals(2, logsAfterEdit.size)
+        assertEquals(DoseStatus.COMPLETED, logsAfterEdit.first { it.scheduledTime == "08:00" }.status)
+        assertEquals(DoseStatus.PENDING, logsAfterEdit.first { it.scheduledTime == "20:00" }.status)
+
+        // Undo restores 3 schedules
+        assertTrue(repository.undoLastAction())
+        assertEquals(3, repository.observeTreatments().first().first { it.treatment.id == id }.sortedTimes.size)
+    }
+
+    @Test
+    fun migration2To3AddsCimaMetadataColumnsPreservingExistingRows() {
+        val dbFile = File(tempFolder.root, "migration_2_3_test.db")
+        val sqlite = android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(dbFile, null)
+        sqlite.execSQL(
+            """
+            CREATE TABLE treatments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                name TEXT NOT NULL,
+                active_ingredient TEXT NOT NULL DEFAULT '',
+                dose TEXT NOT NULL,
+                note TEXT NOT NULL,
+                active INTEGER NOT NULL,
+                created_at INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+        sqlite.execSQL(
+            "INSERT INTO treatments (name, active_ingredient, dose, note, active, created_at) VALUES ('Ibuprofeno', 'Ibuprofeno', '400 mg', 'Con comida', 1, 2000)"
+        )
+        sqlite.close()
+
+        val helper = androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory().create(
+            androidx.sqlite.db.SupportSQLiteOpenHelper.Configuration.builder(
+                ApplicationProvider.getApplicationContext()
+            )
+                .name(dbFile.absolutePath)
+                .callback(object : androidx.sqlite.db.SupportSQLiteOpenHelper.Callback(3) {
+                    override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) = Unit
+                    override fun onUpgrade(
+                        db: androidx.sqlite.db.SupportSQLiteDatabase,
+                        oldVersion: Int,
+                        newVersion: Int
+                    ) {
+                        TakeYourPillDatabase.MIGRATION_2_3.migrate(db)
+                    }
+                })
+                .build()
+        )
+        val writable = helper.writableDatabase
+        val cols = mutableSetOf<String>()
+        writable.query("PRAGMA table_info(treatments)").use { c ->
+            while (c.moveToNext()) cols += c.getString(1)
+        }
+        if ("national_code" !in cols) {
+            TakeYourPillDatabase.MIGRATION_2_3.migrate(writable)
+        }
+
+        writable.query("SELECT name, active_ingredient, national_code, manufacturer, pharmaceutical_form, image_local_path FROM treatments").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("Ibuprofeno", c.getString(0))
+            assertEquals("Ibuprofeno", c.getString(1))
+            assertEquals("", c.getString(2))
+            assertEquals("", c.getString(3))
+            assertEquals("", c.getString(4))
+            assertEquals("", c.getString(5))
+        }
+        helper.close()
+    }
 }

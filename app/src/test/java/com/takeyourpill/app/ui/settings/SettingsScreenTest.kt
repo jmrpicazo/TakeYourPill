@@ -162,7 +162,8 @@ class SettingsScreenTest {
             composeRule.onAllNodesWithText("Copia restaurada desde takeyourpill_test.zip").fetchSemanticsNodes().isNotEmpty()
         }
 
-        // Verify voice tester, pin shortcut button, and Assistant setup guide in Group 3
+        // Verify camera permission, voice tester, pin shortcut button, and Assistant setup guide in Group 3
+        composeRule.onNodeWithText("Cámara (escáner de cajas)").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Probar comando de voz").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Fijar acceso directo en inicio").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Cómo activar «Ok Google, registra la toma»").performScrollTo().assertIsDisplayed()

@@ -39,6 +39,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +48,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -302,12 +304,31 @@ private fun TodaySphereContent(
                         ) {
                             if (focusDose != null) {
                                 val isWarnFocus = effectiveStatuses[focusDose.id] == DoseStatus.WARNING
-                                Icon(
-                                    imageVector = Icons.Outlined.Medication,
-                                    contentDescription = null,
-                                    tint = colors.muted,
-                                    modifier = Modifier.size(24.dp)
-                                )
+                                val focusImagePath = remember(treatments, focusDose.treatmentId) {
+                                    treatments.firstOrNull { it.treatment.id == focusDose.treatmentId }
+                                        ?.treatment?.imageLocalPath.orEmpty()
+                                }
+                                val focusBitmap = remember(focusImagePath) {
+                                    com.takeyourpill.app.data.local.ImageStorageManager.loadBitmap(focusImagePath)
+                                }
+                                if (focusBitmap != null) {
+                                    androidx.compose.foundation.Image(
+                                        bitmap = focusBitmap.asImageBitmap(),
+                                        contentDescription = focusDose.treatmentName,
+                                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .clip(CircleShape)
+                                            .border(1.5.dp, colors.border, CircleShape)
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Medication,
+                                        contentDescription = null,
+                                        tint = colors.muted,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = "$doneCount de $totalCount tomas",

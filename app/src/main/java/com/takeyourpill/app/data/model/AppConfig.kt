@@ -10,7 +10,9 @@ data class PermissionsConfig(
     @SerialName("segundo_plano")
     val segundoPlano: Boolean = true,
     @SerialName("app_actions_voz")
-    val appActionsVoz: Boolean = true
+    val appActionsVoz: Boolean = true,
+    @SerialName("camara")
+    val camara: Boolean = false
 )
 
 @Serializable

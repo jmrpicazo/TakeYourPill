@@ -69,6 +69,9 @@ interface ScheduleDao {
     @Query("UPDATE schedules SET active = :active WHERE treatment_id = :treatmentId")
     suspend fun setActiveByTreatment(treatmentId: Long, active: Boolean)
 
+    @Query("DELETE FROM schedules WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
     @Query("DELETE FROM schedules WHERE treatment_id = :treatmentId")
     suspend fun deleteByTreatment(treatmentId: Long)
 
@@ -114,6 +117,13 @@ interface DoseLogDao {
 
     @Query("DELETE FROM dose_logs WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM dose_logs WHERE schedule_id = :scheduleId AND date_key = :dateKey AND status = :status")
+    suspend fun deleteByScheduleDateAndStatus(
+        scheduleId: Long,
+        dateKey: String,
+        status: DoseStatus = DoseStatus.PENDING
+    )
 
     @Query("DELETE FROM dose_logs WHERE treatment_id = :treatmentId AND date_key = :dateKey AND status = :status")
     suspend fun deleteByTreatmentDateAndStatus(

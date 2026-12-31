@@ -79,9 +79,11 @@ class OnboardingAndShellTest {
         composeRule.onNodeWithText("1/4").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/snapshots/onboarding_step1_day.png")
 
-        // Step 2: Essential permissions (no location!)
+        // Step 2: Essential permissions (Notifications, Background, Voice Gemini/Assistant, optional Camera; NO location!)
         composeRule.onNodeWithText("Siguiente").performClick()
         composeRule.onNodeWithText("Permisos esenciales").assertIsDisplayed()
+        composeRule.onNodeWithText("Voz (Gemini / Asistente)").assertIsDisplayed()
+        composeRule.onNodeWithText("Cámara (opcional)").assertIsDisplayed()
         composeRule.onNodeWithText("2/4").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("src/test/snapshots/onboarding_step2_day.png")
 
@@ -127,6 +129,8 @@ class OnboardingAndShellTest {
                     dataChoice = OnboardingDataChoice.SAMPLE,
                     onToggleNotifications = {},
                     onToggleBackground = {},
+                    onToggleAppActions = {},
+                    onToggleCamera = {},
                     onSelectDataChoice = {},
                     onPrev = {},
                     onNext = {},

@@ -13,6 +13,7 @@
   "permisos": {
     "notificaciones": true,
     "segundo_plano": true,
-    "app_actions_voz": true
+    "app_actions_voz": true,
+    "camara": false
   }
 }
