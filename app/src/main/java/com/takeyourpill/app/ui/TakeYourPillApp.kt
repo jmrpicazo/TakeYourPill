@@ -1,0 +1,149 @@
+package com.takeyourpill.app.ui
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.takeyourpill.app.ui.components.AppBottomNavBar
+import com.takeyourpill.app.ui.components.AppTopHeader
+import com.takeyourpill.app.ui.components.TomaClaraCard
+import com.takeyourpill.app.ui.components.TomaClaraToastBanner
+import com.takeyourpill.app.ui.onboarding.OnboardingOverlay
+import com.takeyourpill.app.ui.theme.TomaClaraTheme
+
+@Composable
+fun TakeYourPillApp(
+    viewModel: MainViewModel,
+    modifier: Modifier = Modifier
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    TomaClaraTheme(darkTheme = state.isDarkTheme) {
+        val colors = TomaClaraTheme.colors
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(colors.bg)
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                AppTopHeader(
+                    activeTab = state.activeTab,
+                    todayHeaderTitle = state.todayHeaderTitle,
+                    hoyView = state.hoyView,
+                    isDarkTheme = state.isDarkTheme,
+                    onSelectHoyView = viewModel::selectHoyView,
+                    onToggleQuickTheme = viewModel::toggleQuickTheme,
+                    onOpenSettings = viewModel::openSettings,
+                    onNavigateBack = viewModel::navigateBackFromSettings
+                )
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxSize()
+                        .padding(horizontal = 18.dp)
+                ) {
+                    AnimatedContent(
+                        targetState = state.activeTab,
+                        transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
+                        label = "tabTransition"
+                    ) { tab ->
+                        when (tab) {
+                            AppTab.HOY -> PlaceholderTabContent(
+                                title = "Hoy (${state.hoyView.wireValue})",
+                                subtitle = "${state.todayDoses.size} tomas programadas hoy"
+                            )
+                            AppTab.BOTIQUIN -> PlaceholderTabContent(
+                                title = "Botiquín",
+                                subtitle = "${state.treatments.size} tratamientos activos"
+                            )
+                            AppTab.HISTORIAL -> PlaceholderTabContent(
+                                title = "Historial",
+                                subtitle = "${state.totalWarnings} alertas sin confirmar"
+                            )
+                            AppTab.AJUSTES -> PlaceholderTabContent(
+                                title = "Ajustes",
+                                subtitle = "Privacidad 100% local"
+                            )
+                        }
+                    }
+                }
+
+                AppBottomNavBar(
+                    activeTab = state.activeTab,
+                    totalWarnings = state.totalWarnings,
+                    onSelectTab = viewModel::selectTab
+                )
+            }
+
+            TomaClaraToastBanner(
+                toast = state.toast,
+                onUndo = viewModel::undoLastAction,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 78.dp)
+            )
+
+            if (state.onboardingOpen) {
+                OnboardingOverlay(
+                    step = state.onboardingStep,
+                    permissions = state.config.permisos,
+                    dataChoice = state.onboardingChoice,
+                    onToggleNotifications = viewModel::setNotificationsEnabled,
+                    onToggleBackground = viewModel::setBackgroundEnabled,
+                    onSelectDataChoice = viewModel::setOnboardingChoice,
+                    onPrev = viewModel::onboardingPrev,
+                    onNext = viewModel::onboardingNext,
+                    onSkip = viewModel::skipOnboarding,
+                    onFinish = viewModel::finishOnboarding
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaceholderTabContent(
+    title: String,
+    subtitle: String
+) {
+    val colors = TomaClaraTheme.colors
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        TomaClaraCard {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = title,
+                    color = colors.text,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = subtitle,
+                    color = colors.muted,
+                    fontSize = 12.5.sp
+                )
+            }
+        }
+    }
+}

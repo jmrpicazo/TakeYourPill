@@ -1,0 +1,312 @@
+package com.takeyourpill.app.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.takeyourpill.app.data.local.entity.DoseLogEntity
+import com.takeyourpill.app.data.local.entity.TreatmentWithSchedules
+import com.takeyourpill.app.data.model.AppConfig
+import com.takeyourpill.app.data.model.DefaultView
+import com.takeyourpill.app.data.model.ThemeMode
+import com.takeyourpill.app.data.repository.TakeYourPillRepository
+import com.takeyourpill.app.domain.ClockProvider
+import com.takeyourpill.app.domain.DoseStatusEvaluator
+import com.takeyourpill.app.domain.ThemeResolver
+import com.takeyourpill.app.domain.TimeUtils
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+enum class AppTab {
+    HOY,
+    BOTIQUIN,
+    HISTORIAL,
+    AJUSTES
+}
+
+enum class OnboardingDataChoice {
+    SAMPLE,
+    EMPTY
+}
+
+data class ToastState(
+    val message: String,
+    val canUndo: Boolean = false
+)
+
+private data class NavUiState(
+    val activeTab: AppTab = AppTab.HOY,
+    val lastMainTab: AppTab = AppTab.HOY,
+    val hoyViewOverride: DefaultView? = null,
+    val showAddMedForm: Boolean = false,
+    val selectedDateKey: String? = null,
+    val calendarYear: Int? = null,
+    val calendarMonth: Int? = null,
+    val highlightDoseId: Long? = null,
+    val onboardingOpenOverride: Boolean? = null,
+    val onboardingStep: Int = 1,
+    val onboardingChoice: OnboardingDataChoice = OnboardingDataChoice.SAMPLE,
+    val toast: ToastState? = null
+)
+
+data class MainUiState(
+    val activeTab: AppTab = AppTab.HOY,
+    val hoyView: DefaultView = DefaultView.SPHERE,
+    val config: AppConfig = AppConfig(),
+    val isDarkTheme: Boolean = false,
+    val todayKey: String = "",
+    val currentTimeHhmm: String = "12:00",
+    val todayHeaderTitle: String = "",
+    val treatments: List<TreatmentWithSchedules> = emptyList(),
+    val allDoseLogs: List<DoseLogEntity> = emptyList(),
+    val todayDoses: List<DoseLogEntity> = emptyList(),
+    val totalWarnings: Int = 0,
+    val showAddMedForm: Boolean = false,
+    val selectedDateKey: String = "",
+    val calendarYear: Int = 2026,
+    val calendarMonth: Int = 12,
+    val highlightDoseId: Long? = null,
+    val onboardingOpen: Boolean = false,
+    val onboardingStep: Int = 1,
+    val onboardingChoice: OnboardingDataChoice = OnboardingDataChoice.SAMPLE,
+    val toast: ToastState? = null
+)
+
+class MainViewModel(
+    private val repository: TakeYourPillRepository,
+    private val clockProvider: ClockProvider
+) : ViewModel() {
+
+    private val navState = MutableStateFlow(NavUiState())
+    private var toastJob: Job? = null
+
+    val uiState: StateFlow<MainUiState> = combine(
+        repository.config,
+        repository.observeTreatments(),
+        repository.observeAllDoseLogs(),
+        navState
+    ) { config, treatments, allLogs, nav ->
+        val todayDate = clockProvider.todayDate()
+        val todayKey = clockProvider.todayKey()
+        val nowHhmm = clockProvider.currentTimeHhmm()
+        val isDark = ThemeResolver.isDarkTheme(config, nowHhmm)
+        val todayDoses = allLogs
+            .filter { it.dateKey == todayKey }
+            .sortedBy { TimeUtils.parseHhmmToMinutes(it.scheduledTime) }
+        val totalWarnings = DoseStatusEvaluator.countTotalWarnings(
+            allLogs = allLogs,
+            todayKey = todayKey,
+            currentTimeHhmm = nowHhmm,
+            graceMinutes = config.margenAlertaMin
+        )
+        val onboardingOpen = nav.onboardingOpenOverride ?: !config.onboardingCompletado
+
+        MainUiState(
+            activeTab = nav.activeTab,
+            hoyView = nav.hoyViewOverride ?: config.vistaPredeterminada,
+            config = config,
+            isDarkTheme = isDark,
+            todayKey = todayKey,
+            currentTimeHhmm = nowHhmm,
+            todayHeaderTitle = TimeUtils.formatTodayHeader(todayDate),
+            treatments = treatments.sortedBy { TimeUtils.parseHhmmToMinutes(it.primaryTime) },
+            allDoseLogs = allLogs,
+            todayDoses = todayDoses,
+            totalWarnings = totalWarnings,
+            showAddMedForm = nav.showAddMedForm,
+            selectedDateKey = nav.selectedDateKey ?: todayKey,
+            calendarYear = nav.calendarYear ?: todayDate.year,
+            calendarMonth = nav.calendarMonth ?: todayDate.monthValue,
+            highlightDoseId = nav.highlightDoseId,
+            onboardingOpen = onboardingOpen,
+            onboardingStep = nav.onboardingStep,
+            onboardingChoice = nav.onboardingChoice,
+            toast = nav.toast
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = MainUiState(
+            config = repository.config.value,
+            isDarkTheme = ThemeResolver.isDarkTheme(
+                repository.config.value,
+                clockProvider.currentTimeHhmm()
+            ),
+            todayKey = clockProvider.todayKey(),
+            currentTimeHhmm = clockProvider.currentTimeHhmm(),
+            todayHeaderTitle = TimeUtils.formatTodayHeader(clockProvider.todayDate()),
+            selectedDateKey = clockProvider.todayKey(),
+            calendarYear = clockProvider.todayDate().year,
+            calendarMonth = clockProvider.todayDate().monthValue,
+            onboardingOpen = !repository.config.value.onboardingCompletado
+        )
+    )
+
+    init {
+        viewModelScope.launch {
+            repository.ensureTodayDosesGenerated()
+        }
+    }
+
+    fun selectTab(tab: AppTab) {
+        navState.update { current ->
+            val lastMain = if (tab != AppTab.AJUSTES) tab else current.lastMainTab
+            current.copy(
+                activeTab = tab,
+                lastMainTab = lastMain,
+                highlightDoseId = null
+            )
+        }
+    }
+
+    fun openSettings() {
+        navState.update { current ->
+            val lastMain = if (current.activeTab != AppTab.AJUSTES) current.activeTab else current.lastMainTab
+            current.copy(activeTab = AppTab.AJUSTES, lastMainTab = lastMain)
+        }
+    }
+
+    fun navigateBackFromSettings() {
+        navState.update { current ->
+            current.copy(activeTab = current.lastMainTab)
+        }
+    }
+
+    fun selectHoyView(view: DefaultView) {
+        navState.update { it.copy(hoyViewOverride = view) }
+    }
+
+    fun toggleQuickTheme() {
+        val currentDark = ThemeResolver.isDarkTheme(
+            repository.config.value,
+            clockProvider.currentTimeHhmm()
+        )
+        repository.updateConfig { cfg ->
+            cfg.copy(temaModo = if (currentDark) ThemeMode.DAY else ThemeMode.NIGHT)
+        }
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        repository.updateConfig { it.copy(temaModo = mode) }
+    }
+
+    fun setNightStart(hhmm: String) {
+        repository.updateConfig { it.copy(inicioModoNoche = hhmm) }
+    }
+
+    fun setDayStart(hhmm: String) {
+        repository.updateConfig { it.copy(inicioModoDia = hhmm) }
+    }
+
+    fun setDefaultView(view: DefaultView) {
+        repository.updateConfig { it.copy(vistaPredeterminada = view) }
+        navState.update { it.copy(hoyViewOverride = view) }
+    }
+
+    fun setNotificationsEnabled(enabled: Boolean) {
+        repository.updateConfig { it.copy(permisos = it.permisos.copy(notificaciones = enabled)) }
+    }
+
+    fun setBackgroundEnabled(enabled: Boolean) {
+        repository.updateConfig { it.copy(permisos = it.permisos.copy(segundoPlano = enabled)) }
+    }
+
+    fun setAppActionsEnabled(enabled: Boolean) {
+        repository.updateConfig { it.copy(permisos = it.permisos.copy(appActionsVoz = enabled)) }
+    }
+
+    fun openOnboarding() {
+        navState.update {
+            it.copy(
+                onboardingOpenOverride = true,
+                onboardingStep = 1
+            )
+        }
+    }
+
+    fun onboardingNext() {
+        navState.update { current ->
+            current.copy(onboardingStep = (current.onboardingStep + 1).coerceAtMost(4))
+        }
+    }
+
+    fun onboardingPrev() {
+        navState.update { current ->
+            current.copy(onboardingStep = (current.onboardingStep - 1).coerceAtLeast(1))
+        }
+    }
+
+    fun setOnboardingChoice(choice: OnboardingDataChoice) {
+        navState.update { it.copy(onboardingChoice = choice) }
+    }
+
+    fun skipOnboarding() {
+        repository.updateConfig { it.copy(onboardingCompletado = true) }
+        navState.update { it.copy(onboardingOpenOverride = false) }
+    }
+
+    fun finishOnboarding() {
+        val choice = navState.value.onboardingChoice
+        viewModelScope.launch {
+            if (choice == OnboardingDataChoice.SAMPLE) {
+                repository.seedSampleData()
+                repository.updateConfig { it.copy(onboardingCompletado = true) }
+                navState.update {
+                    it.copy(
+                        onboardingOpenOverride = false,
+                        activeTab = AppTab.HOY,
+                        lastMainTab = AppTab.HOY,
+                        showAddMedForm = false
+                    )
+                }
+            } else {
+                repository.clearAllData()
+                repository.updateConfig { it.copy(onboardingCompletado = true) }
+                navState.update {
+                    it.copy(
+                        onboardingOpenOverride = false,
+                        activeTab = AppTab.BOTIQUIN,
+                        lastMainTab = AppTab.BOTIQUIN,
+                        showAddMedForm = true
+                    )
+                }
+            }
+            showToast("¡Configuración lista!", canUndo = false)
+        }
+    }
+
+    fun showToast(message: String, canUndo: Boolean = false) {
+        toastJob?.cancel()
+        navState.update { it.copy(toast = ToastState(message, canUndo)) }
+        toastJob = viewModelScope.launch {
+            delay(4_200)
+            navState.update { it.copy(toast = null) }
+        }
+    }
+
+    fun undoLastAction() {
+        viewModelScope.launch {
+            val undone = repository.undoLastAction()
+            if (undone) {
+                toastJob?.cancel()
+                navState.update { it.copy(toast = null) }
+            }
+        }
+    }
+
+    class Factory(
+        private val repository: TakeYourPillRepository,
+        private val clockProvider: ClockProvider
+    ) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            return MainViewModel(repository, clockProvider) as T
+        }
+    }
+}
