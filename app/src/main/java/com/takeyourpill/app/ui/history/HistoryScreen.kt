@@ -84,7 +84,9 @@ fun HistoryScreen(
     modifier: Modifier = Modifier
 ) {
     val colors = TomaClaraTheme.colors
-    val logsByDate = allDoseLogs.groupBy { it.dateKey }
+    val logsByDate = androidx.compose.runtime.remember(allDoseLogs) {
+        allDoseLogs.groupBy { it.dateKey }
+    }
     val todayDate = runCatching { LocalDate.parse(todayKey, ClockProvider.DATE_KEY_FORMATTER) }
         .getOrElse { LocalDate.of(calendarYear, calendarMonth, 1) }
 

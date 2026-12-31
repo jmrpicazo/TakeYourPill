@@ -3,6 +3,7 @@ package com.takeyourpill.app.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.takeyourpill.app.data.backup.BackupManager
 import com.takeyourpill.app.data.local.entity.DoseLogEntity
 import com.takeyourpill.app.data.local.entity.TreatmentWithSchedules
 import com.takeyourpill.app.data.model.AppConfig
@@ -22,6 +23,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.ByteArrayInputStream
+import java.io.OutputStream
 
 enum class AppTab {
     HOY,
@@ -40,6 +43,11 @@ data class ToastState(
     val canUndo: Boolean = false
 )
 
+data class PendingRestore(
+    val fileName: String,
+    val bytes: ByteArray
+)
+
 private data class NavUiState(
     val activeTab: AppTab = AppTab.HOY,
     val lastMainTab: AppTab = AppTab.HOY,
@@ -52,6 +60,7 @@ private data class NavUiState(
     val onboardingOpenOverride: Boolean? = null,
     val onboardingStep: Int = 1,
     val onboardingChoice: OnboardingDataChoice = OnboardingDataChoice.SAMPLE,
+    val pendingRestore: PendingRestore? = null,
     val toast: ToastState? = null
 )
 
@@ -59,9 +68,11 @@ data class MainUiState(
     val activeTab: AppTab = AppTab.HOY,
     val hoyView: DefaultView = DefaultView.SPHERE,
     val config: AppConfig = AppConfig(),
+    val configJsonText: String = "",
     val isDarkTheme: Boolean = false,
     val todayKey: String = "",
     val currentTimeHhmm: String = "12:00",
+    val currentYear: Int = 2026,
     val todayHeaderTitle: String = "",
     val treatments: List<TreatmentWithSchedules> = emptyList(),
     val allDoseLogs: List<DoseLogEntity> = emptyList(),
@@ -75,12 +86,14 @@ data class MainUiState(
     val onboardingOpen: Boolean = false,
     val onboardingStep: Int = 1,
     val onboardingChoice: OnboardingDataChoice = OnboardingDataChoice.SAMPLE,
+    val pendingRestoreFileName: String? = null,
     val toast: ToastState? = null
 )
 
 class MainViewModel(
     private val repository: TakeYourPillRepository,
-    private val clockProvider: ClockProvider
+    private val clockProvider: ClockProvider,
+    private val backupManager: BackupManager? = null
 ) : ViewModel() {
 
     private val navState = MutableStateFlow(NavUiState())
@@ -111,9 +124,11 @@ class MainViewModel(
             activeTab = nav.activeTab,
             hoyView = nav.hoyViewOverride ?: config.vistaPredeterminada,
             config = config,
+            configJsonText = repository.getConfigJson(),
             isDarkTheme = isDark,
             todayKey = todayKey,
             currentTimeHhmm = nowHhmm,
+            currentYear = todayDate.year,
             todayHeaderTitle = TimeUtils.formatTodayHeader(todayDate),
             treatments = treatments.sortedBy { TimeUtils.parseHhmmToMinutes(it.primaryTime) },
             allDoseLogs = allLogs,
@@ -127,6 +142,7 @@ class MainViewModel(
             onboardingOpen = onboardingOpen,
             onboardingStep = nav.onboardingStep,
             onboardingChoice = nav.onboardingChoice,
+            pendingRestoreFileName = nav.pendingRestore?.fileName,
             toast = nav.toast
         )
     }.stateIn(
@@ -134,12 +150,14 @@ class MainViewModel(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = MainUiState(
             config = repository.config.value,
+            configJsonText = repository.getConfigJson(),
             isDarkTheme = ThemeResolver.isDarkTheme(
                 repository.config.value,
                 clockProvider.currentTimeHhmm()
             ),
             todayKey = clockProvider.todayKey(),
             currentTimeHhmm = clockProvider.currentTimeHhmm(),
+            currentYear = clockProvider.todayDate().year,
             todayHeaderTitle = TimeUtils.formatTodayHeader(clockProvider.todayDate()),
             selectedDateKey = clockProvider.todayKey(),
             calendarYear = clockProvider.todayDate().year,
@@ -463,6 +481,86 @@ class MainViewModel(
         }
     }
 
+    fun suggestedZipFileName(): String =
+        backupManager?.defaultZipFileName() ?: "tomaclara_backup.zip"
+
+    fun exportCsvToStream(outputStream: OutputStream) {
+        val manager = backupManager ?: return
+        viewModelScope.launch {
+            runCatching {
+                manager.exportAnnualCsvToStream(outputStream, clockProvider.todayDate().year)
+            }.onSuccess { result ->
+                showToast("Exportado ${result.fileName}", canUndo = false)
+            }.onFailure {
+                showToast("Error al exportar CSV", canUndo = false)
+            }
+        }
+    }
+
+    fun exportCsvLocally() {
+        val manager = backupManager ?: return
+        viewModelScope.launch {
+            runCatching {
+                manager.exportAnnualCsvLocally(clockProvider.todayDate().year)
+            }.onSuccess { file ->
+                showToast("Exportado ${file.name}", canUndo = false)
+            }.onFailure {
+                showToast("Error al exportar CSV", canUndo = false)
+            }
+        }
+    }
+
+    fun exportZipToStream(outputStream: OutputStream) {
+        val manager = backupManager ?: return
+        viewModelScope.launch {
+            runCatching {
+                manager.exportZipToStream(outputStream)
+            }.onSuccess {
+                showToast("Copia .ZIP creada localmente", canUndo = false)
+            }.onFailure {
+                showToast("Error al crear copia .ZIP", canUndo = false)
+            }
+        }
+    }
+
+    fun createLocalZipBackup() {
+        val manager = backupManager ?: return
+        viewModelScope.launch {
+            runCatching {
+                manager.createLocalZipBackup()
+            }.onSuccess {
+                showToast("Copia .ZIP creada localmente", canUndo = false)
+            }.onFailure {
+                showToast("Error al crear copia .ZIP", canUndo = false)
+            }
+        }
+    }
+
+    fun stageRestorePayload(fileName: String, bytes: ByteArray) {
+        navState.update { it.copy(pendingRestore = PendingRestore(fileName, bytes)) }
+    }
+
+    fun cancelPendingRestore() {
+        navState.update { it.copy(pendingRestore = null) }
+    }
+
+    fun confirmPendingRestore() {
+        val pending = navState.value.pendingRestore ?: return
+        val manager = backupManager ?: return
+        navState.update { it.copy(pendingRestore = null) }
+        viewModelScope.launch {
+            val res = manager.restoreFromStream(
+                inputStream = ByteArrayInputStream(pending.bytes),
+                fileName = pending.fileName
+            )
+            res.onSuccess { name ->
+                showToast("Copia restaurada desde $name", canUndo = false)
+            }.onFailure {
+                showToast("No se pudo restaurar la copia", canUndo = false)
+            }
+        }
+    }
+
     fun showToast(message: String, canUndo: Boolean = false) {
         toastJob?.cancel()
         navState.update { it.copy(toast = ToastState(message, canUndo)) }
@@ -484,11 +582,12 @@ class MainViewModel(
 
     class Factory(
         private val repository: TakeYourPillRepository,
-        private val clockProvider: ClockProvider
+        private val clockProvider: ClockProvider,
+        private val backupManager: BackupManager? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return MainViewModel(repository, clockProvider) as T
+            return MainViewModel(repository, clockProvider, backupManager) as T
         }
     }
 }
