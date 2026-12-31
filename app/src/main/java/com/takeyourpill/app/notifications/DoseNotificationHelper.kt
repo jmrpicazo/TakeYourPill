@@ -116,7 +116,7 @@ object DoseNotificationHelper {
             context,
             if (isWarning) CHANNEL_WARNINGS else CHANNEL_REMINDERS
         )
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_stat_pill)
             .setContentTitle(title)
             .setContentText(text)
             .setPriority(NotificationCompat.PRIORITY_HIGH)

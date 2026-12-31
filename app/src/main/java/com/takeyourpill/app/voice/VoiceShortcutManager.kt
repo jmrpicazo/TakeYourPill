@@ -65,7 +65,7 @@ object VoiceShortcutManager {
         return ShortcutInfoCompat.Builder(context, SHORTCUT_ID_LOG_DOSE)
             .setShortLabel(context.getString(R.string.shortcut_log_dose_short))
             .setLongLabel(context.getString(R.string.shortcut_log_dose_long))
-            .setIcon(IconCompat.createWithResource(context, R.drawable.ic_launcher_foreground))
+            .setIcon(IconCompat.createWithResource(context, R.mipmap.ic_launcher))
             .setIntent(intent)
             .addCapabilityBinding(CAPABILITY_CREATE_THING)
             .build()
