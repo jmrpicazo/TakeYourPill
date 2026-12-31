@@ -108,10 +108,11 @@ class CabinetAndHistoryTest {
         composeRule.onNodeWithText("Nuevo medicamento").performScrollTo()
         composeRule.onRoot().captureRoboImage("src/test/snapshots/botiquin_form_day.png")
 
-        // Add Omeprazol with active ingredient and quarter-hour minute 15 via wheel
+        // Add Omeprazol with active ingredient, structured dose (20 mg), laboratory, and quarter-hour minute 15 via wheel
         composeRule.onNodeWithContentDescription("Nombre *").performScrollTo().performTextInput("Omeprazol")
         composeRule.onNodeWithContentDescription("Principio activo").performScrollTo().performTextInput("Omeprazol magnésico")
-        composeRule.onNodeWithContentDescription("Dosis *").performScrollTo().performTextInput("20 mg")
+        composeRule.onNodeWithContentDescription("Cantidad *").performScrollTo().performTextInput("20")
+        composeRule.onNodeWithContentDescription("Laboratorio").performScrollTo().performTextInput("Cinfa")
         composeRule.onNodeWithContentDescription("Minuto 15").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription("Indicación").performScrollTo().performTextInput("En ayunas")
@@ -122,23 +123,26 @@ class CabinetAndHistoryTest {
         }
         composeRule.onNodeWithText("Omeprazol añadido a las 16:15").assertIsDisplayed()
         composeRule.onNodeWithText("Principio activo: Omeprazol magnésico").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Cinfa").performScrollTo().assertIsDisplayed()
 
-        // Edit Omeprazol -> scroll above floating toast, change minute to 30 and save
+        // Edit Omeprazol -> switch to Cada 12 h (2 doses/day: 04:15 & 16:15) and save
         composeRule.onNodeWithContentDescription("Editar Omeprazol").performScrollTo()
         composeRule.onRoot().performTouchInput { swipeUp(startY = centerY, endY = top) }
         composeRule.onNodeWithContentDescription("Editar Omeprazol").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText("Editar medicamento").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithContentDescription("Minuto 30").performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("Indicación").performScrollTo()
+        composeRule.onNodeWithText("Cada 12 h").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithText("2 tomas al día").performScrollTo().assertIsDisplayed()
         // Scroll the first card below the form into view so "Guardar cambios" sits in the middle, above the toast
         composeRule.onNodeWithText("Vitamina D").performScrollTo()
         composeRule.onNodeWithText("Guardar cambios").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText("Omeprazol actualizado").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("20 mg · 16:30 · En ayunas").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("20 mg · 04:15 · 16:15 · En ayunas").performScrollTo().assertIsDisplayed()
 
         // Delete Omeprazol -> verify confirmation pop-up ("No" cancels, "Sí" deletes) and Undo
         composeRule.onNodeWithContentDescription("Eliminar Omeprazol").performScrollTo()

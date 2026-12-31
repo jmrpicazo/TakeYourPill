@@ -50,6 +50,8 @@ fun TakeYourPillApp(
     onLaunchZipExport: ((suggestedFileName: String) -> Unit)? = null,
     onLaunchRestorePicker: (() -> Unit)? = null,
     onRequestNotificationPermission: (() -> Unit)? = null,
+    onRequestCameraPermission: (() -> Unit)? = null,
+    onPickMedicationPhoto: (((String) -> Unit) -> Unit)? = null,
     onPinVoiceShortcut: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -114,10 +116,36 @@ fun TakeYourPillApp(
                                 onToggleAddForm = viewModel::toggleAddMedForm,
                                 onStartEditTreatment = viewModel::startEditTreatment,
                                 onCloseForm = viewModel::closeTreatmentForm,
-                                onAddTreatment = viewModel::addTreatment,
-                                onUpdateTreatment = viewModel::updateTreatment,
+                                onAddTreatment = { name, activeIngredient, dose, times, note, cn, manufacturer, form, imagePath ->
+                                    viewModel.addTreatment(
+                                        name = name,
+                                        activeIngredient = activeIngredient,
+                                        dose = dose,
+                                        timesHhmm = times,
+                                        note = note,
+                                        nationalCode = cn,
+                                        manufacturer = manufacturer,
+                                        pharmaceuticalForm = form,
+                                        imageLocalPath = imagePath
+                                    )
+                                },
+                                onUpdateTreatment = { id, name, activeIngredient, dose, times, note, cn, manufacturer, form, imagePath ->
+                                    viewModel.updateTreatment(
+                                        treatmentId = id,
+                                        name = name,
+                                        activeIngredient = activeIngredient,
+                                        dose = dose,
+                                        timesHhmm = times,
+                                        note = note,
+                                        nationalCode = cn,
+                                        manufacturer = manufacturer,
+                                        pharmaceuticalForm = form,
+                                        imageLocalPath = imagePath
+                                    )
+                                },
                                 onToggleTreatmentActive = viewModel::toggleTreatmentActive,
-                                onDeleteTreatment = viewModel::requestDeleteTreatment
+                                onDeleteTreatment = viewModel::requestDeleteTreatment,
+                                onPickLocalPhoto = onPickMedicationPhoto
                             )
                             AppTab.HISTORIAL -> HistoryScreen(
                                 allDoseLogs = state.allDoseLogs,
@@ -174,6 +202,13 @@ fun TakeYourPillApp(
                                 },
                                 onToggleBackground = viewModel::setBackgroundEnabled,
                                 onToggleAppActions = viewModel::setAppActionsEnabled,
+                                onToggleCamera = { enabled ->
+                                    if (enabled && onRequestCameraPermission != null) {
+                                        onRequestCameraPermission()
+                                    } else {
+                                        viewModel.setCameraEnabled(enabled)
+                                    }
+                                },
                                 onTestVoiceCommand = { viewModel.handleVoiceLogDoseCommand() },
                                 onPinVoiceShortcut = {
                                     if (onPinVoiceShortcut != null) {
@@ -214,6 +249,14 @@ fun TakeYourPillApp(
                         viewModel.setNotificationsEnabled(enabled)
                     },
                     onToggleBackground = viewModel::setBackgroundEnabled,
+                    onToggleAppActions = viewModel::setAppActionsEnabled,
+                    onToggleCamera = { enabled ->
+                        if (enabled && onRequestCameraPermission != null) {
+                            onRequestCameraPermission()
+                        } else {
+                            viewModel.setCameraEnabled(enabled)
+                        }
+                    },
                     onSelectDataChoice = viewModel::setOnboardingChoice,
                     onPrev = viewModel::onboardingPrev,
                     onNext = viewModel::onboardingNext,

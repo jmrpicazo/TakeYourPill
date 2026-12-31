@@ -296,6 +296,13 @@ class MainViewModel(
         onPermissionsUpdated?.invoke(next)
     }
 
+    fun setCameraEnabled(enabled: Boolean) {
+        val next = repository.updateConfig {
+            it.copy(permisos = it.permisos.copy(camara = enabled))
+        }
+        onPermissionsUpdated?.invoke(next)
+    }
+
     fun openOnboarding() {
         navState.update {
             it.copy(
@@ -452,19 +459,34 @@ class MainViewModel(
         name: String,
         activeIngredient: String,
         dose: String,
-        timeHhmm: String,
-        note: String
+        timesHhmm: List<String>,
+        note: String,
+        nationalCode: String = "",
+        manufacturer: String = "",
+        pharmaceuticalForm: String = "",
+        imageLocalPath: String = ""
     ) {
+        val normalized = com.takeyourpill.app.domain.DoseFormatUtils.normalizeTimesList(timesHhmm)
+            .ifEmpty { listOf("16:00") }
         viewModelScope.launch {
             repository.addTreatment(
                 name = name,
                 dose = dose,
-                timeHhmm = timeHhmm,
+                timesHhmm = normalized,
                 note = note,
-                activeIngredient = activeIngredient
+                activeIngredient = activeIngredient,
+                nationalCode = nationalCode,
+                manufacturer = manufacturer,
+                pharmaceuticalForm = pharmaceuticalForm,
+                imageLocalPath = imageLocalPath
             )
             navState.update { it.copy(showAddMedForm = false, editingTreatmentId = null) }
-            showToast("${name.trim()} añadido a las ${timeHhmm.trim()}", canUndo = true)
+            val toastText = if (normalized.size == 1) {
+                "${name.trim()} añadido a las ${normalized.first()}"
+            } else {
+                "${name.trim()} añadido (${normalized.size} tomas/día)"
+            }
+            showToast(toastText, canUndo = true)
         }
     }
 
@@ -473,17 +495,27 @@ class MainViewModel(
         name: String,
         activeIngredient: String,
         dose: String,
-        timeHhmm: String,
-        note: String
+        timesHhmm: List<String>,
+        note: String,
+        nationalCode: String = "",
+        manufacturer: String = "",
+        pharmaceuticalForm: String = "",
+        imageLocalPath: String = ""
     ) {
+        val normalized = com.takeyourpill.app.domain.DoseFormatUtils.normalizeTimesList(timesHhmm)
+            .ifEmpty { listOf("16:00") }
         viewModelScope.launch {
             val updated = repository.updateTreatment(
                 treatmentId = treatmentId,
                 name = name,
                 activeIngredient = activeIngredient,
                 dose = dose,
-                timeHhmm = timeHhmm,
-                note = note
+                timesHhmm = normalized,
+                note = note,
+                nationalCode = nationalCode,
+                manufacturer = manufacturer,
+                pharmaceuticalForm = pharmaceuticalForm,
+                imageLocalPath = imageLocalPath
             )
             navState.update { it.copy(showAddMedForm = false, editingTreatmentId = null) }
             if (updated) {

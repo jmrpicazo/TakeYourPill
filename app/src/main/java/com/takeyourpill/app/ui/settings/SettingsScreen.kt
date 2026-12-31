@@ -100,6 +100,7 @@ fun SettingsScreen(
     onToggleNotifications: (Boolean) -> Unit,
     onToggleBackground: (Boolean) -> Unit,
     onToggleAppActions: (Boolean) -> Unit,
+    onToggleCamera: (Boolean) -> Unit,
     onTestVoiceCommand: () -> Unit,
     onPinVoiceShortcut: () -> Unit,
     onOpenOnboarding: () -> Unit,
@@ -437,6 +438,13 @@ fun SettingsScreen(
                     subtitle = "“Oye Google, registra la toma”",
                     checked = config.permisos.appActionsVoz,
                     onCheckedChange = onToggleAppActions
+                )
+                HorizontalDivider(thickness = 1.dp, color = colors.border)
+                PermissionSwitchRow(
+                    title = "Cámara (escáner de cajas)",
+                    subtitle = "Solo al escanear códigos de barras en Botiquín",
+                    checked = config.permisos.camara,
+                    onCheckedChange = onToggleCamera
                 )
 
                 Column(

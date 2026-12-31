@@ -40,7 +40,7 @@ class Converters {
         DoseLogEntity::class,
         BackupEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -61,13 +61,30 @@ abstract class TakeYourPillDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE treatments ADD COLUMN national_code TEXT NOT NULL DEFAULT ''"
+                )
+                db.execSQL(
+                    "ALTER TABLE treatments ADD COLUMN manufacturer TEXT NOT NULL DEFAULT ''"
+                )
+                db.execSQL(
+                    "ALTER TABLE treatments ADD COLUMN pharmaceutical_form TEXT NOT NULL DEFAULT ''"
+                )
+                db.execSQL(
+                    "ALTER TABLE treatments ADD COLUMN image_local_path TEXT NOT NULL DEFAULT ''"
+                )
+            }
+        }
+
         fun create(context: Context): TakeYourPillDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 TakeYourPillDatabase::class.java,
                 DB_NAME
             )
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
 }

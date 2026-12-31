@@ -1,6 +1,6 @@
 -- =============================================================================
 -- Take Your Pill — Esquema de base de datos local (SQLite / Room)
--- Alineado con SPEC.md y la versión 2 del esquema Room (MVP 100% local)
+-- Alineado con SPEC.md y la versión 3 del esquema Room (MVP local + CIMA)
 -- =============================================================================
 
 PRAGMA foreign_keys = ON;
@@ -10,6 +10,10 @@ CREATE TABLE IF NOT EXISTS treatments (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
     active_ingredient TEXT NOT NULL DEFAULT '',
+    national_code TEXT NOT NULL DEFAULT '',
+    manufacturer TEXT NOT NULL DEFAULT '',
+    pharmaceutical_form TEXT NOT NULL DEFAULT '',
+    image_local_path TEXT NOT NULL DEFAULT '',
     dose TEXT NOT NULL,
     note TEXT NOT NULL DEFAULT '',
     active INTEGER NOT NULL DEFAULT 1,

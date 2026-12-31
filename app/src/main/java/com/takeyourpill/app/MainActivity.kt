@@ -12,6 +12,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import com.takeyourpill.app.notifications.DoseNotificationHelper
 import com.takeyourpill.app.notifications.ReminderScheduler
@@ -51,10 +53,45 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
+            var pendingImageCallback by androidx.compose.runtime.remember {
+                androidx.compose.runtime.mutableStateOf<((String) -> Unit)?>(null)
+            }
+
             val notificationPermissionLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.RequestPermission()
             ) { granted ->
                 viewModel.setNotificationsEnabled(granted)
+            }
+
+            val cameraPermissionLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                viewModel.setCameraEnabled(granted)
+                if (!granted) {
+                    viewModel.showToast("Permiso de cámara denegado", canUndo = false)
+                }
+            }
+
+            val photoPickerLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.PickVisualMedia()
+            ) { uri: Uri? ->
+                val callback = pendingImageCallback
+                pendingImageCallback = null
+                if (uri != null && callback != null) {
+                    lifecycleScope.launch {
+                        val savedPath = withContext(Dispatchers.IO) {
+                            com.takeyourpill.app.data.local.ImageStorageManager.saveFromUri(
+                                applicationContext,
+                                uri
+                            )
+                        }
+                        if (savedPath != null) {
+                            callback(savedPath)
+                        } else {
+                            viewModel.showToast("No se pudo guardar la imagen", canUndo = false)
+                        }
+                    }
+                }
             }
 
             val csvExportLauncher = rememberLauncherForActivityResult(
@@ -121,6 +158,25 @@ class MainActivity : ComponentActivity() {
                     ) {
                         notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
+                },
+                onRequestCameraPermission = {
+                    val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+                        this,
+                        Manifest.permission.CAMERA
+                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    if (granted) {
+                        viewModel.setCameraEnabled(true)
+                    } else {
+                        cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                    }
+                },
+                onPickMedicationPhoto = { onSaved ->
+                    pendingImageCallback = onSaved
+                    photoPickerLauncher.launch(
+                        androidx.activity.result.PickVisualMediaRequest(
+                            ActivityResultContracts.PickVisualMedia.ImageOnly
+                        )
+                    )
                 },
                 onPinVoiceShortcut = {
                     val requested = com.takeyourpill.app.voice.VoiceShortcutManager
