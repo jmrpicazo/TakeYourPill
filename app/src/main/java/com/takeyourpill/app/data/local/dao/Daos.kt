@@ -63,6 +63,9 @@ interface ScheduleDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(schedules: List<ScheduleEntity>)
 
+    @Update
+    suspend fun update(schedule: ScheduleEntity)
+
     @Query("UPDATE schedules SET active = :active WHERE treatment_id = :treatmentId")
     suspend fun setActiveByTreatment(treatmentId: Long, active: Boolean)
 
@@ -93,6 +96,13 @@ interface DoseLogDao {
     @Query("SELECT * FROM dose_logs WHERE id = :id")
     suspend fun getById(id: Long): DoseLogEntity?
 
+    @Query("SELECT * FROM dose_logs WHERE treatment_id = :treatmentId AND date_key = :dateKey AND status = :status")
+    suspend fun getByTreatmentDateAndStatus(
+        treatmentId: Long,
+        dateKey: String,
+        status: DoseStatus = DoseStatus.PENDING
+    ): List<DoseLogEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(log: DoseLogEntity): Long
 
@@ -101,6 +111,9 @@ interface DoseLogDao {
 
     @Update
     suspend fun update(log: DoseLogEntity)
+
+    @Query("DELETE FROM dose_logs WHERE id = :id")
+    suspend fun deleteById(id: Long)
 
     @Query("DELETE FROM dose_logs WHERE treatment_id = :treatmentId AND date_key = :dateKey AND status = :status")
     suspend fun deleteByTreatmentDateAndStatus(

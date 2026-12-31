@@ -110,8 +110,12 @@ fun TakeYourPillApp(
                             AppTab.BOTIQUIN -> CabinetScreen(
                                 treatments = state.treatments,
                                 showAddForm = state.showAddMedForm,
+                                editingTreatmentId = state.editingTreatmentId,
                                 onToggleAddForm = viewModel::toggleAddMedForm,
+                                onStartEditTreatment = viewModel::startEditTreatment,
+                                onCloseForm = viewModel::closeTreatmentForm,
                                 onAddTreatment = viewModel::addTreatment,
+                                onUpdateTreatment = viewModel::updateTreatment,
                                 onToggleTreatmentActive = viewModel::toggleTreatmentActive,
                                 onDeleteTreatment = viewModel::deleteTreatment
                             )
@@ -132,7 +136,8 @@ fun TakeYourPillApp(
                                 onSelectDate = viewModel::selectHistoryDate,
                                 onConfirmDose = viewModel::confirmDose,
                                 onMarkLate = viewModel::markDoseLate,
-                                onIgnoreWarning = viewModel::ignoreWarning
+                                onIgnoreWarning = viewModel::ignoreWarning,
+                                onDeleteDoseLog = viewModel::deleteDoseLog
                             )
                             AppTab.AJUSTES -> SettingsScreen(
                                 config = state.config,

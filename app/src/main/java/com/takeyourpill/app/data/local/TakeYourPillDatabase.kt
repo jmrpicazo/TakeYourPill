@@ -6,6 +6,8 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.takeyourpill.app.data.local.dao.BackupDao
 import com.takeyourpill.app.data.local.dao.DoseLogDao
 import com.takeyourpill.app.data.local.dao.ScheduleDao
@@ -38,7 +40,7 @@ class Converters {
         DoseLogEntity::class,
         BackupEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -51,11 +53,21 @@ abstract class TakeYourPillDatabase : RoomDatabase() {
     companion object {
         const val DB_NAME = "takeyourpill.db"
 
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE treatments ADD COLUMN active_ingredient TEXT NOT NULL DEFAULT ''"
+                )
+            }
+        }
+
         fun create(context: Context): TakeYourPillDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 TakeYourPillDatabase::class.java,
                 DB_NAME
-            ).build()
+            )
+                .addMigrations(MIGRATION_1_2)
+                .build()
     }
 }

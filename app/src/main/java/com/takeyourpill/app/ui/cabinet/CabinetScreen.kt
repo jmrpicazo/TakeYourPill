@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,12 +25,15 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Medication
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -50,29 +52,65 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.takeyourpill.app.data.local.entity.TreatmentWithSchedules
+import com.takeyourpill.app.ui.components.QuarterHourTimeWheelPicker
 import com.takeyourpill.app.ui.components.TomaClaraCard
 import com.takeyourpill.app.ui.components.TomaClaraPillButton
 import com.takeyourpill.app.ui.components.TomaClaraSwitch
+import com.takeyourpill.app.ui.components.formatTimeHhmm
+import com.takeyourpill.app.ui.components.parseQuarterHourTime
 import com.takeyourpill.app.ui.theme.TomaClaraTheme
-
-private val TIME_HHMM_REGEX = Regex("^([01]\\d|2[0-3]):[0-5]\\d$")
 
 @Composable
 fun CabinetScreen(
     treatments: List<TreatmentWithSchedules>,
     showAddForm: Boolean,
+    editingTreatmentId: Long?,
     onToggleAddForm: () -> Unit,
-    onAddTreatment: (name: String, dose: String, timeHhmm: String, note: String) -> Unit,
+    onStartEditTreatment: (Long) -> Unit,
+    onCloseForm: () -> Unit,
+    onAddTreatment: (name: String, activeIngredient: String, dose: String, timeHhmm: String, note: String) -> Unit,
+    onUpdateTreatment: (treatmentId: Long, name: String, activeIngredient: String, dose: String, timeHhmm: String, note: String) -> Unit,
     onToggleTreatmentActive: (Long) -> Unit,
     onDeleteTreatment: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = TomaClaraTheme.colors
+    val scrollState = rememberScrollState()
+    val editingItem = remember(treatments, editingTreatmentId) {
+        editingTreatmentId?.let { id -> treatments.firstOrNull { it.treatment.id == id } }
+    }
+    val isEditing = editingItem != null
+
     var name by remember { mutableStateOf("") }
+    var activeIngredient by remember { mutableStateOf("") }
     var dose by remember { mutableStateOf("") }
-    var time by remember { mutableStateOf("16:00") }
+    var selectedHour by remember { mutableIntStateOf(16) }
+    var selectedMinute by remember { mutableIntStateOf(0) }
     var note by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(showAddForm, editingTreatmentId) {
+        if (showAddForm && editingItem != null) {
+            val t = editingItem.treatment
+            val (h, m) = parseQuarterHourTime(editingItem.primaryTime)
+            name = t.name
+            activeIngredient = t.activeIngredient
+            dose = t.dose
+            selectedHour = h
+            selectedMinute = m
+            note = if (t.note == "Sin indicaciones") "" else t.note
+            formError = null
+            scrollState.animateScrollTo(0)
+        } else if (showAddForm && editingTreatmentId == null) {
+            name = ""
+            activeIngredient = ""
+            dose = ""
+            selectedHour = 16
+            selectedMinute = 0
+            note = ""
+            formError = null
+        }
+    }
 
     val medallionPalette = listOf(
         colors.medallionBlueBg to colors.medallionBlueFg,
@@ -84,12 +122,12 @@ fun CabinetScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(top = 4.dp, bottom = 24.dp),
+            .verticalScroll(scrollState)
+            .padding(top = 4.dp, bottom = 84.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         TomaClaraPillButton(
-            text = if (showAddForm) "Cerrar formulario" else "+ Añadir medicamento",
+            text = if (showAddForm && !isEditing) "Cerrar formulario" else "+ Añadir medicamento",
             onClick = {
                 formError = null
                 onToggleAddForm()
@@ -114,6 +152,13 @@ fun CabinetScreen(
                     modifier = Modifier.padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    Text(
+                        text = if (isEditing) "Editar medicamento" else "Nuevo medicamento",
+                        color = colors.text,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+
                     FormInputField(
                         label = "Nombre *",
                         value = name,
@@ -124,31 +169,32 @@ fun CabinetScreen(
                         }
                     )
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        FormInputField(
-                            label = "Dosis *",
-                            value = dose,
-                            placeholder = "Ej. 20 mg",
-                            onValueChange = {
-                                dose = it
-                                formError = null
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                        FormInputField(
-                            label = "Hora *",
-                            value = time,
-                            placeholder = "16:00",
-                            onValueChange = {
-                                time = it
-                                formError = null
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                    FormInputField(
+                        label = "Principio activo",
+                        value = activeIngredient,
+                        placeholder = "Ej. Omeprazol / Colecalciferol",
+                        onValueChange = { activeIngredient = it }
+                    )
+
+                    FormInputField(
+                        label = "Dosis *",
+                        value = dose,
+                        placeholder = "Ej. 20 mg",
+                        onValueChange = {
+                            dose = it
+                            formError = null
+                        }
+                    )
+
+                    QuarterHourTimeWheelPicker(
+                        selectedHour = selectedHour,
+                        selectedMinute = selectedMinute,
+                        onTimeChange = { hour, minute ->
+                            selectedHour = hour
+                            selectedMinute = minute
+                            formError = null
+                        }
+                    )
 
                     FormInputField(
                         label = "Indicación",
@@ -174,7 +220,7 @@ fun CabinetScreen(
                             text = "Cancelar",
                             onClick = {
                                 formError = null
-                                onToggleAddForm()
+                                onCloseForm()
                             },
                             containerColor = colors.card,
                             contentColor = colors.text,
@@ -185,26 +231,41 @@ fun CabinetScreen(
                             modifier = Modifier.weight(1f)
                         )
                         TomaClaraPillButton(
-                            text = "Guardar",
+                            text = if (isEditing) "Guardar cambios" else "Guardar",
                             onClick = {
                                 val cleanName = name.trim()
+                                val cleanIngredient = activeIngredient.trim()
                                 val cleanDose = dose.trim()
-                                val cleanTime = time.trim()
-                                when {
-                                    cleanName.isEmpty() || cleanDose.isEmpty() -> {
-                                        formError = "Completa nombre y dosis."
+                                val formattedTime = formatTimeHhmm(selectedHour, selectedMinute)
+                                if (cleanName.isEmpty() || cleanDose.isEmpty()) {
+                                    formError = "Completa nombre y dosis."
+                                } else {
+                                    val targetEdit = editingItem
+                                    if (targetEdit != null) {
+                                        onUpdateTreatment(
+                                            targetEdit.treatment.id,
+                                            cleanName,
+                                            cleanIngredient,
+                                            cleanDose,
+                                            formattedTime,
+                                            note.trim()
+                                        )
+                                    } else {
+                                        onAddTreatment(
+                                            cleanName,
+                                            cleanIngredient,
+                                            cleanDose,
+                                            formattedTime,
+                                            note.trim()
+                                        )
                                     }
-                                    !TIME_HHMM_REGEX.matches(cleanTime) -> {
-                                        formError = "Usa formato HH:mm (ej. 08:30 o 16:00)."
-                                    }
-                                    else -> {
-                                        onAddTreatment(cleanName, cleanDose, cleanTime, note.trim())
-                                        name = ""
-                                        dose = ""
-                                        time = "16:00"
-                                        note = ""
-                                        formError = null
-                                    }
+                                    name = ""
+                                    activeIngredient = ""
+                                    dose = ""
+                                    selectedHour = 16
+                                    selectedMinute = 0
+                                    note = ""
+                                    formError = null
                                 }
                             },
                             containerColor = colors.teal,
@@ -271,6 +332,18 @@ fun CabinetScreen(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+                            if (t.activeIngredient.isNotBlank()) {
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "Principio activo: ${t.activeIngredient}",
+                                    color = colors.teal,
+                                    fontSize = 12.5.sp,
+                                    lineHeight = 16.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                             Spacer(modifier = Modifier.height(3.dp))
                             Text(
                                 text = "${t.dose} · ${item.primaryTime} · ${t.note}",
@@ -286,7 +359,7 @@ fun CabinetScreen(
                         }
 
                         Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                            horizontalAlignment = Alignment.End,
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             TomaClaraSwitch(
@@ -294,16 +367,32 @@ fun CabinetScreen(
                                 onCheckedChange = { onToggleTreatmentActive(t.id) },
                                 contentDescriptionText = "Activar ${t.name}"
                             )
-                            IconButton(
-                                onClick = { onDeleteTreatment(t.id) },
-                                modifier = Modifier.size(36.dp)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Delete,
-                                    contentDescription = "Eliminar ${t.name}",
-                                    tint = colors.muted,
-                                    modifier = Modifier.size(20.dp)
-                                )
+                                IconButton(
+                                    onClick = { onStartEditTreatment(t.id) },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Edit,
+                                        contentDescription = "Editar ${t.name}",
+                                        tint = colors.teal,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { onDeleteTreatment(t.id) },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Delete,
+                                        contentDescription = "Eliminar ${t.name}",
+                                        tint = colors.muted,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
                             }
                         }
                     }

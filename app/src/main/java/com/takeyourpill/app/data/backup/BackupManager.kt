@@ -26,6 +26,7 @@ import java.util.zip.ZipOutputStream
 data class BackupTreatmentDto(
     val id: Long,
     val name: String,
+    val activeIngredient: String = "",
     val dose: String,
     val note: String,
     val active: Boolean,
@@ -136,6 +137,7 @@ class BackupManager(
                 BackupTreatmentDto(
                     id = it.id,
                     name = it.name,
+                    activeIngredient = it.activeIngredient,
                     dose = it.dose,
                     note = it.note,
                     active = it.active,
@@ -267,6 +269,7 @@ class BackupManager(
                     TreatmentEntity(
                         id = it.id,
                         name = it.name,
+                        activeIngredient = it.activeIngredient,
                         dose = it.dose,
                         note = it.note,
                         active = it.active,

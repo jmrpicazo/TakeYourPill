@@ -115,16 +115,19 @@ class TakeYourPillRepository(
         dose: String,
         timeHhmm: String,
         note: String,
-        daysOfWeek: String = "1111111"
+        daysOfWeek: String = "1111111",
+        activeIngredient: String = ""
     ): Long {
         captureUndoSnapshot()
         val cleanNote = note.trim().ifEmpty { "Sin indicaciones" }
+        val cleanIngredient = activeIngredient.trim()
         val todayKey = clockProvider.todayKey()
         var createdTreatmentId = 0L
         database.withTransaction {
             createdTreatmentId = treatmentDao.insert(
                 TreatmentEntity(
                     name = name.trim(),
+                    activeIngredient = cleanIngredient,
                     dose = dose.trim(),
                     note = cleanNote,
                     active = true,
@@ -161,6 +164,65 @@ class TakeYourPillRepository(
         return createdTreatmentId
     }
 
+    suspend fun updateTreatment(
+        treatmentId: Long,
+        name: String,
+        activeIngredient: String,
+        dose: String,
+        timeHhmm: String,
+        note: String
+    ): Boolean {
+        val existing = treatmentDao.getById(treatmentId) ?: return false
+        captureUndoSnapshot()
+        val cleanName = name.trim()
+        val cleanIngredient = activeIngredient.trim()
+        val cleanDose = dose.trim()
+        val cleanTime = timeHhmm.trim()
+        val cleanNote = note.trim().ifEmpty { "Sin indicaciones" }
+        val todayKey = clockProvider.todayKey()
+
+        database.withTransaction {
+            treatmentDao.update(
+                existing.copy(
+                    name = cleanName,
+                    activeIngredient = cleanIngredient,
+                    dose = cleanDose,
+                    note = cleanNote
+                )
+            )
+            val schedules = scheduleDao.getByTreatment(treatmentId)
+            val primarySchedule = schedules.minByOrNull { it.timeHhmm }
+            if (primarySchedule != null) {
+                scheduleDao.update(primarySchedule.copy(timeHhmm = cleanTime))
+            } else {
+                scheduleDao.insert(
+                    ScheduleEntity(
+                        treatmentId = treatmentId,
+                        timeHhmm = cleanTime,
+                        daysOfWeek = "1111111",
+                        active = existing.active
+                    )
+                )
+            }
+            val pendingToday = doseLogDao.getByTreatmentDateAndStatus(
+                treatmentId = treatmentId,
+                dateKey = todayKey,
+                status = DoseStatus.PENDING
+            )
+            for (log in pendingToday) {
+                doseLogDao.update(
+                    log.copy(
+                        treatmentName = cleanName,
+                        dose = cleanDose,
+                        scheduledTime = cleanTime,
+                        note = cleanNote
+                    )
+                )
+            }
+        }
+        return true
+    }
+
     suspend fun toggleTreatmentActive(treatmentId: Long): Boolean? {
         val current = treatmentDao.getById(treatmentId) ?: return null
         val nextActive = !current.active
@@ -195,6 +257,13 @@ class TakeYourPillRepository(
             treatmentDao.deleteById(treatmentId)
         }
         return current.name
+    }
+
+    suspend fun deleteDoseLog(doseId: Long): DoseLogEntity? {
+        val current = doseLogDao.getById(doseId) ?: return null
+        captureUndoSnapshot()
+        doseLogDao.deleteById(doseId)
+        return current
     }
 
     suspend fun confirmDose(doseId: Long, isLate: Boolean = false): DoseLogEntity? {

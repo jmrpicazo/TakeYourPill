@@ -17,16 +17,17 @@ object SampleDataSeeder {
     data class BaseTreatmentDef(
         val id: Long,
         val name: String,
+        val activeIngredient: String,
         val dose: String,
         val time: String,
         val note: String
     )
 
     val BASE_TREATMENTS = listOf(
-        BaseTreatmentDef(1L, "Vitamina D", "1000 UI", "08:00", "Con el desayuno"),
-        BaseTreatmentDef(2L, "Paracetamol", "1 g", "12:00", "Con agua"),
-        BaseTreatmentDef(3L, "Ibuprofeno", "400 mg", "14:00", "Con comida"),
-        BaseTreatmentDef(4L, "Magnesio", "250 mg", "20:00", "Con la cena")
+        BaseTreatmentDef(1L, "Vitamina D", "Colecalciferol", "1000 UI", "08:00", "Con el desayuno"),
+        BaseTreatmentDef(2L, "Paracetamol", "Paracetamol", "1 g", "12:00", "Con agua"),
+        BaseTreatmentDef(3L, "Ibuprofeno", "Ibuprofeno", "400 mg", "14:00", "Con comida"),
+        BaseTreatmentDef(4L, "Magnesio", "Citrato de magnesio", "250 mg", "20:00", "Con la cena")
     )
 
     fun buildSampleData(
@@ -37,6 +38,7 @@ object SampleDataSeeder {
             TreatmentEntity(
                 id = def.id,
                 name = def.name,
+                activeIngredient = def.activeIngredient,
                 dose = def.dose,
                 note = def.note,
                 active = true,

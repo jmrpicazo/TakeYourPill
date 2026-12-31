@@ -119,7 +119,9 @@ class BackupManagerTest {
             fileName = zipFile.name
         )
         assertTrue(result.isSuccess)
-        assertEquals(originalTreatmentCount, repository.observeTreatments().first().size)
+        val restoredTreatments = repository.observeTreatments().first()
+        assertEquals(originalTreatmentCount, restoredTreatments.size)
+        assertEquals("Colecalciferol", restoredTreatments.first { it.treatment.name == "Vitamina D" }.treatment.activeIngredient)
         assertEquals(originalLogCount, repository.observeAllDoseLogs().first().size)
         assertEquals(ThemeMode.NIGHT, repository.config.value.temaModo)
         assertEquals("21:15", repository.config.value.inicioModoNoche)
