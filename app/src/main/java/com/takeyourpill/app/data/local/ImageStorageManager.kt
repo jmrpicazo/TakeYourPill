@@ -48,16 +48,19 @@ object ImageStorageManager {
                 ?: return null
 
             val scaled = downscaleIfNeeded(decoded, MAX_DIM_PX)
-            val dir = File(context.filesDir, DIR_NAME).apply { mkdirs() }
-            val outFile = File(dir, "med_${System.currentTimeMillis()}_${rawBytes.size}.jpg")
-            FileOutputStream(outFile).use { fos ->
-                scaled.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, fos)
+            try {
+                val dir = File(context.filesDir, DIR_NAME).apply { mkdirs() }
+                val outFile = File(dir, "med_${System.currentTimeMillis()}_${rawBytes.size}.jpg")
+                FileOutputStream(outFile).use { fos ->
+                    scaled.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, fos)
+                }
+                outFile.absolutePath
+            } finally {
+                if (scaled !== decoded) {
+                    decoded.recycle()
+                }
+                scaled.recycle()
             }
-            if (scaled !== decoded) {
-                decoded.recycle()
-            }
-            scaled.recycle()
-            outFile.absolutePath
         }.getOrNull()
     }
 

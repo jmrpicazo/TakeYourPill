@@ -25,6 +25,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -32,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.takeyourpill.app.ui.cabinet.BarcodeScannerOverlay
 import com.takeyourpill.app.ui.cabinet.CabinetScreen
 import com.takeyourpill.app.ui.components.AppBottomNavBar
 import com.takeyourpill.app.ui.components.AppTopHeader
@@ -50,12 +54,15 @@ fun TakeYourPillApp(
     onLaunchZipExport: ((suggestedFileName: String) -> Unit)? = null,
     onLaunchRestorePicker: (() -> Unit)? = null,
     onRequestNotificationPermission: (() -> Unit)? = null,
-    onRequestCameraPermission: (() -> Unit)? = null,
+    onRequestCameraPermission: (((() -> Unit)?) -> Unit)? = null,
     onPickMedicationPhoto: (((String) -> Unit) -> Unit)? = null,
     onPinVoiceShortcut: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val cimaState by viewModel.cimaState.collectAsStateWithLifecycle()
+    var scannerOpen by remember { mutableStateOf(false) }
+    var openCimaManualSearchSignal by remember { mutableStateOf(0) }
 
     TomaClaraTheme(
         darkTheme = state.isDarkTheme,
@@ -113,10 +120,23 @@ fun TakeYourPillApp(
                                 treatments = state.treatments,
                                 showAddForm = state.showAddMedForm,
                                 editingTreatmentId = state.editingTreatmentId,
+                                cimaState = cimaState,
+                                openManualCimaSearchSignal = openCimaManualSearchSignal,
                                 onToggleAddForm = viewModel::toggleAddMedForm,
                                 onStartEditTreatment = viewModel::startEditTreatment,
                                 onCloseForm = viewModel::closeTreatmentForm,
-                                onAddTreatment = { name, activeIngredient, dose, times, note, cn, manufacturer, form, imagePath ->
+                                onSearchCima = viewModel::searchCima,
+                                onSelectCimaMedication = viewModel::selectCimaMedication,
+                                onOpenBarcodeScanner = {
+                                    if (onRequestCameraPermission != null) {
+                                        onRequestCameraPermission {
+                                            scannerOpen = true
+                                        }
+                                    } else {
+                                        scannerOpen = true
+                                    }
+                                },
+                                onAddTreatment = { name, activeIngredient, dose, times, note, cn, manufacturer, form, imagePath, selectedCimaPhotoUrl ->
                                     viewModel.addTreatment(
                                         name = name,
                                         activeIngredient = activeIngredient,
@@ -126,10 +146,11 @@ fun TakeYourPillApp(
                                         nationalCode = cn,
                                         manufacturer = manufacturer,
                                         pharmaceuticalForm = form,
-                                        imageLocalPath = imagePath
+                                        imageLocalPath = imagePath,
+                                        selectedCimaPhotoUrl = selectedCimaPhotoUrl
                                     )
                                 },
-                                onUpdateTreatment = { id, name, activeIngredient, dose, times, note, cn, manufacturer, form, imagePath ->
+                                onUpdateTreatment = { id, name, activeIngredient, dose, times, note, cn, manufacturer, form, imagePath, selectedCimaPhotoUrl ->
                                     viewModel.updateTreatment(
                                         treatmentId = id,
                                         name = name,
@@ -140,7 +161,8 @@ fun TakeYourPillApp(
                                         nationalCode = cn,
                                         manufacturer = manufacturer,
                                         pharmaceuticalForm = form,
-                                        imageLocalPath = imagePath
+                                        imageLocalPath = imagePath,
+                                        selectedCimaPhotoUrl = selectedCimaPhotoUrl
                                     )
                                 },
                                 onToggleTreatmentActive = viewModel::toggleTreatmentActive,
@@ -204,7 +226,7 @@ fun TakeYourPillApp(
                                 onToggleAppActions = viewModel::setAppActionsEnabled,
                                 onToggleCamera = { enabled ->
                                     if (enabled && onRequestCameraPermission != null) {
-                                        onRequestCameraPermission()
+                                        onRequestCameraPermission(null)
                                     } else {
                                         viewModel.setCameraEnabled(enabled)
                                     }
@@ -239,6 +261,20 @@ fun TakeYourPillApp(
                     .padding(bottom = 78.dp)
             )
 
+            if (scannerOpen) {
+                BarcodeScannerOverlay(
+                    onBarcodeScanned = { parsed ->
+                        scannerOpen = false
+                        viewModel.lookupCimaByNationalCode(parsed.nationalCode)
+                    },
+                    onDismiss = { scannerOpen = false },
+                    onFallbackManualSearch = {
+                        scannerOpen = false
+                        openCimaManualSearchSignal += 1
+                    }
+                )
+            }
+
             if (state.onboardingOpen) {
                 OnboardingOverlay(
                     step = state.onboardingStep,
@@ -252,7 +288,7 @@ fun TakeYourPillApp(
                     onToggleAppActions = viewModel::setAppActionsEnabled,
                     onToggleCamera = { enabled ->
                         if (enabled && onRequestCameraPermission != null) {
-                            onRequestCameraPermission()
+                            onRequestCameraPermission(null)
                         } else {
                             viewModel.setCameraEnabled(enabled)
                         }
