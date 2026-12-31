@@ -52,6 +52,7 @@ fun TakeYourPillApp(
     onLaunchZipExport: ((suggestedFileName: String) -> Unit)? = null,
     onLaunchRestorePicker: (() -> Unit)? = null,
     onRequestNotificationPermission: (() -> Unit)? = null,
+    onPinVoiceShortcut: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -172,6 +173,14 @@ fun TakeYourPillApp(
                                 },
                                 onToggleBackground = viewModel::setBackgroundEnabled,
                                 onToggleAppActions = viewModel::setAppActionsEnabled,
+                                onTestVoiceCommand = { viewModel.handleVoiceLogDoseCommand() },
+                                onPinVoiceShortcut = {
+                                    if (onPinVoiceShortcut != null) {
+                                        onPinVoiceShortcut()
+                                    } else {
+                                        viewModel.showToast("Acceso directo «Registrar toma» listo", canUndo = false)
+                                    }
+                                },
                                 onOpenOnboarding = viewModel::openOnboarding,
                                 onCopyJson = { jsonText ->
                                     clipboard.setText(AnnotatedString(jsonText))

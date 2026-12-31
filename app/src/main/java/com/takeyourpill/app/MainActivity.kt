@@ -32,6 +32,13 @@ class MainActivity : ComponentActivity() {
             voiceDoseHandler = app.voiceDoseHandler,
             onPermissionsUpdated = { cfg ->
                 ReminderScheduler.syncWithConfig(applicationContext, cfg)
+                com.takeyourpill.app.voice.VoiceShortcutManager.syncDynamicShortcuts(
+                    context = applicationContext,
+                    enabled = cfg.permisos.appActionsVoz
+                )
+            },
+            onDoseLogged = {
+                com.takeyourpill.app.voice.VoiceShortcutManager.reportDoseLoggedShortcutUsed(applicationContext)
             }
         )
     }
@@ -114,6 +121,15 @@ class MainActivity : ComponentActivity() {
                     ) {
                         notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
+                },
+                onPinVoiceShortcut = {
+                    val requested = com.takeyourpill.app.voice.VoiceShortcutManager
+                        .requestPinLogDoseShortcut(this)
+                    viewModel.showToast(
+                        if (requested) "Solicitud de acceso directo enviada al escritorio"
+                        else "Tu lanzador no permite fijar accesos directos automáticamente",
+                        canUndo = false
+                    )
                 }
             )
         }

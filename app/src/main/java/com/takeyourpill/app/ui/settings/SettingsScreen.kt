@@ -27,6 +27,8 @@ import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -106,6 +108,8 @@ fun SettingsScreen(
     onToggleNotifications: (Boolean) -> Unit,
     onToggleBackground: (Boolean) -> Unit,
     onToggleAppActions: (Boolean) -> Unit,
+    onTestVoiceCommand: () -> Unit,
+    onPinVoiceShortcut: () -> Unit,
     onOpenOnboarding: () -> Unit,
     onCopyJson: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -444,11 +448,52 @@ fun SettingsScreen(
                     checked = config.permisos.appActionsVoz,
                     onCheckedChange = onToggleAppActions
                 )
-                Box(
+
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
+                        .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    SettingsActionButton(
+                        text = "Probar comando de voz",
+                        icon = androidx.compose.material.icons.Icons.Outlined.Mic,
+                        containerColor = colors.tealSoft,
+                        contentColor = colors.teal,
+                        borderColor = null,
+                        onClick = onTestVoiceCommand
+                    )
+                    SettingsActionButton(
+                        text = "Fijar acceso directo en inicio",
+                        icon = androidx.compose.material.icons.Icons.Outlined.PushPin,
+                        containerColor = colors.card,
+                        contentColor = colors.text,
+                        borderColor = colors.border,
+                        onClick = onPinVoiceShortcut
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(colors.subtle)
+                            .border(1.dp, colors.border, RoundedCornerShape(14.dp))
+                            .padding(13.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = "Cómo activar «Ok Google, registra la toma»",
+                                color = colors.text,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "1. Abre Google → Ajustes → Asistente → Accesos directos.\n2. Busca «Registrar toma» de TomaClara.\n3. Asígnale la frase «registra la toma» (funciona sin Play Store).",
+                                color = colors.muted,
+                                fontSize = 12.5.sp,
+                                lineHeight = 18.sp
+                            )
+                        }
+                    }
                     TomaClaraPillButton(
                         text = "Volver a ver introducción (Onboarding)",
                         onClick = onOpenOnboarding,

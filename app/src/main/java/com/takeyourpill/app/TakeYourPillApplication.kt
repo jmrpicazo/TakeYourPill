@@ -54,5 +54,9 @@ class TakeYourPillApplication : Application() {
         runCatching {
             ReminderScheduler.syncWithConfig(this, configStore.current)
         }
+        com.takeyourpill.app.voice.VoiceShortcutManager.syncDynamicShortcuts(
+            context = this,
+            enabled = configStore.current.permisos.appActionsVoz
+        )
     }
 }

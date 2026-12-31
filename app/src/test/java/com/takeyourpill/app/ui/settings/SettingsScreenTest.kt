@@ -160,6 +160,11 @@ class SettingsScreenTest {
             composeRule.onAllNodesWithText("Copia restaurada desde tomaclara_test.zip").fetchSemanticsNodes().isNotEmpty()
         }
 
+        // Verify voice tester, pin shortcut button, and Assistant setup guide in Group 3
+        composeRule.onNodeWithText("Probar comando de voz").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Fijar acceso directo en inicio").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Cómo activar «Ok Google, registra la toma»").performScrollTo().assertIsDisplayed()
+
         // Verify relaunching Onboarding from Settings works
         composeRule.onNodeWithText("Volver a ver introducción (Onboarding)").performScrollTo().performClick()
         composeRule.onNodeWithText("Bienvenido a TomaClara").assertIsDisplayed()
