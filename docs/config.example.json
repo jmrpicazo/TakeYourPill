@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0.0",
+  "tema_modo": "auto",
+  "inicio_modo_noche": "20:00",
+  "inicio_modo_dia": "07:30",
+  "vista_predeterminada": "sphere",
+  "margen_alerta_min": 15,
+  "posponer_min": 15,
+  "sincronizacion_nube": false,
+  "ultima_copia": null,
+  "onboarding_completado": false,
+  "permisos": {
+    "notificaciones": false,
+    "segundo_plano": false,
+    "app_actions_voz": true
+  }
+}
