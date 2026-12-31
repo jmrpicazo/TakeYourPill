@@ -70,6 +70,19 @@ data class PendingRestore(
     override fun hashCode(): Int = 31 * fileName.hashCode() + bytes.contentHashCode()
 }
 
+sealed interface PendingDeleteConfirmation {
+    data class Treatment(
+        val treatmentId: Long,
+        val name: String
+    ) : PendingDeleteConfirmation
+
+    data class DoseLog(
+        val doseId: Long,
+        val treatmentName: String,
+        val scheduledTime: String
+    ) : PendingDeleteConfirmation
+}
+
 private data class NavUiState(
     val activeTab: AppTab = AppTab.HOY,
     val lastMainTab: AppTab = AppTab.HOY,
@@ -84,6 +97,7 @@ private data class NavUiState(
     val onboardingStep: Int = 1,
     val onboardingChoice: OnboardingDataChoice = OnboardingDataChoice.SAMPLE,
     val pendingRestore: PendingRestore? = null,
+    val pendingDelete: PendingDeleteConfirmation? = null,
     val voiceDialog: VoiceDialogState? = null,
     val toast: ToastState? = null
 )
@@ -111,6 +125,7 @@ data class MainUiState(
     val onboardingStep: Int = 1,
     val onboardingChoice: OnboardingDataChoice = OnboardingDataChoice.SAMPLE,
     val pendingRestoreFileName: String? = null,
+    val pendingDelete: PendingDeleteConfirmation? = null,
     val voiceDialog: VoiceDialogState? = null,
     val toast: ToastState? = null
 )
@@ -171,6 +186,7 @@ class MainViewModel(
             onboardingStep = nav.onboardingStep,
             onboardingChoice = nav.onboardingChoice,
             pendingRestoreFileName = nav.pendingRestore?.fileName,
+            pendingDelete = nav.pendingDelete,
             voiceDialog = nav.voiceDialog,
             toast = nav.toast
         )
@@ -486,6 +502,47 @@ class MainViewModel(
             if (nextActive != null) {
                 showToast("$treatmentName ${if (nextActive) "activado" else "pausado"}", canUndo = false)
             }
+        }
+    }
+
+    fun requestDeleteTreatment(treatmentId: Long) {
+        val treatment = uiState.value.treatments
+            .firstOrNull { it.treatment.id == treatmentId }
+            ?.treatment ?: return
+        navState.update {
+            it.copy(
+                pendingDelete = PendingDeleteConfirmation.Treatment(
+                    treatmentId = treatment.id,
+                    name = treatment.name
+                )
+            )
+        }
+    }
+
+    fun requestDeleteDoseLog(doseId: Long) {
+        val dose = uiState.value.allDoseLogs
+            .firstOrNull { it.id == doseId } ?: return
+        navState.update {
+            it.copy(
+                pendingDelete = PendingDeleteConfirmation.DoseLog(
+                    doseId = dose.id,
+                    treatmentName = dose.treatmentName,
+                    scheduledTime = dose.scheduledTime
+                )
+            )
+        }
+    }
+
+    fun cancelPendingDelete() {
+        navState.update { it.copy(pendingDelete = null) }
+    }
+
+    fun confirmPendingDelete() {
+        val pending = navState.value.pendingDelete ?: return
+        navState.update { it.copy(pendingDelete = null) }
+        when (pending) {
+            is PendingDeleteConfirmation.Treatment -> deleteTreatment(pending.treatmentId)
+            is PendingDeleteConfirmation.DoseLog -> deleteDoseLog(pending.doseId)
         }
     }
 

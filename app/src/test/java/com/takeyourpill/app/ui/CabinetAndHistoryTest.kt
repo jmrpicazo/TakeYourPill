@@ -3,6 +3,7 @@ package com.takeyourpill.app.ui
 import android.content.Context
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -139,10 +140,26 @@ class CabinetAndHistoryTest {
         }
         composeRule.onNodeWithText("20 mg · 16:30 · En ayunas").performScrollTo().assertIsDisplayed()
 
-        // Delete Omeprazol and Undo (scroll above toast first)
+        // Delete Omeprazol -> verify confirmation pop-up ("No" cancels, "Sí" deletes) and Undo
         composeRule.onNodeWithContentDescription("Eliminar Omeprazol").performScrollTo()
         composeRule.onRoot().performTouchInput { swipeUp(startY = centerY, endY = top) }
         composeRule.onNodeWithContentDescription("Eliminar Omeprazol").performClick()
+        composeRule.onNodeWithText("¿Está usted seguro que desea eliminar?").assertIsDisplayed()
+        composeRule.onNodeWithText("Medicamento: Omeprazol").assertIsDisplayed()
+        composeRule.onNode(isDialog()).captureRoboImage("src/test/snapshots/delete_confirm_dialog_day.png")
+
+        // Tap "No" -> dialog closes and Omeprazol remains
+        composeRule.onNodeWithText("No").performClick()
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithText("¿Está usted seguro que desea eliminar?").assertCountEquals(0)
+        composeRule.onNodeWithText("Omeprazol").performScrollTo().assertIsDisplayed()
+
+        // Tap delete again and confirm with "Sí" -> deletes and supports Undo
+        composeRule.onNodeWithContentDescription("Eliminar Omeprazol").performScrollTo()
+        composeRule.onRoot().performTouchInput { swipeUp(startY = centerY, endY = top) }
+        composeRule.onNodeWithContentDescription("Eliminar Omeprazol").performClick()
+        composeRule.onNodeWithText("¿Está usted seguro que desea eliminar?").assertIsDisplayed()
+        composeRule.onNodeWithText("Sí").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText("Omeprazol eliminado").fetchSemanticsNodes().isNotEmpty()
         }
@@ -185,14 +202,27 @@ class CabinetAndHistoryTest {
         viewModel.setThemeMode(ThemeMode.DAY)
         composeRule.waitForIdle()
 
-        // Scroll doses cleanly into view, swipe left on Vitamina D (08:00), capture snapshot, delete & undo
+        // Scroll doses cleanly into view, swipe left on Vitamina D (08:00), capture snapshot
         composeRule.onNodeWithText("Magnesio").performScrollTo()
         composeRule.onNodeWithText("Vitamina D").performScrollTo()
         composeRule.onNodeWithText("Vitamina D").performTouchInput { swipeLeft() }
         composeRule.waitForIdle()
         composeRule.onRoot().captureRoboImage("src/test/snapshots/historial_swipe_delete_day.png")
 
+        // Tap red delete button -> confirmation pop-up appears -> "No" keeps record
         composeRule.onNodeWithContentDescription("Eliminar registro Vitamina D 08:00").performClick()
+        composeRule.onNodeWithText("¿Está usted seguro que desea eliminar?").assertIsDisplayed()
+        composeRule.onNodeWithText("Registro: Vitamina D · 08:00").assertIsDisplayed()
+        composeRule.onNodeWithText("No").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Vitamina D").assertIsDisplayed()
+
+        // Swipe left again -> tap delete -> confirm "Sí" -> deletes & Undo restores
+        composeRule.onNodeWithText("Vitamina D").performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("Eliminar registro Vitamina D 08:00").performClick()
+        composeRule.onNodeWithText("¿Está usted seguro que desea eliminar?").assertIsDisplayed()
+        composeRule.onNodeWithText("Sí").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText("Registro de Vitamina D eliminado").fetchSemanticsNodes().isNotEmpty()
         }

@@ -117,7 +117,7 @@ fun TakeYourPillApp(
                                 onAddTreatment = viewModel::addTreatment,
                                 onUpdateTreatment = viewModel::updateTreatment,
                                 onToggleTreatmentActive = viewModel::toggleTreatmentActive,
-                                onDeleteTreatment = viewModel::deleteTreatment
+                                onDeleteTreatment = viewModel::requestDeleteTreatment
                             )
                             AppTab.HISTORIAL -> HistoryScreen(
                                 allDoseLogs = state.allDoseLogs,
@@ -137,7 +137,7 @@ fun TakeYourPillApp(
                                 onConfirmDose = viewModel::confirmDose,
                                 onMarkLate = viewModel::markDoseLate,
                                 onIgnoreWarning = viewModel::ignoreWarning,
-                                onDeleteDoseLog = viewModel::deleteDoseLog
+                                onDeleteDoseLog = viewModel::requestDeleteDoseLog
                             )
                             AppTab.AJUSTES -> SettingsScreen(
                                 config = state.config,
@@ -319,6 +319,67 @@ fun TakeYourPillApp(
                 }
 
                 null -> Unit
+            }
+
+            // Confirmation pop-up for any deletion in Botiquín or Historial
+            val pendingDelete = state.pendingDelete
+            if (pendingDelete != null) {
+                val targetDetail = when (pendingDelete) {
+                    is PendingDeleteConfirmation.Treatment -> "Medicamento: ${pendingDelete.name}"
+                    is PendingDeleteConfirmation.DoseLog -> "Registro: ${pendingDelete.treatmentName} · ${pendingDelete.scheduledTime}"
+                }
+                AlertDialog(
+                    onDismissRequest = viewModel::cancelPendingDelete,
+                    containerColor = colors.card,
+                    shape = RoundedCornerShape(22.dp),
+                    title = {
+                        Text(
+                            text = "Confirmar eliminación",
+                            color = colors.text,
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "¿Está usted seguro que desea eliminar?",
+                                color = colors.text,
+                                fontSize = 15.5.sp,
+                                lineHeight = 22.sp
+                            )
+                            Text(
+                                text = targetDetail,
+                                color = colors.muted,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        TomaClaraPillButton(
+                            text = "Sí",
+                            onClick = viewModel::confirmPendingDelete,
+                            containerColor = Color(0xFFD93F3F),
+                            contentColor = Color.White,
+                            minHeight = 44.dp,
+                            fontSize = 15.sp,
+                            contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp)
+                        )
+                    },
+                    dismissButton = {
+                        TomaClaraPillButton(
+                            text = "No",
+                            onClick = viewModel::cancelPendingDelete,
+                            containerColor = colors.card,
+                            contentColor = colors.text,
+                            borderColor = colors.border,
+                            minHeight = 44.dp,
+                            fontSize = 15.sp,
+                            contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp)
+                        )
+                    }
+                )
             }
         }
     }
