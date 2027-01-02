@@ -1,6 +1,6 @@
-# Take Your Pill — Especificación Técnica y Funcional (`v1.3.0`)
+# Take Your Pill — Especificación Técnica y Funcional (`v1.3.1`)
 
-> **Última actualización:** `v1.3.0` (`versionCode = 6`, Room schema `v3`) — alineada al 100% con el código fusionado en `main`.
+> **Última actualización:** `v1.3.1` (`versionCode = 7`, Room schema `v3`) — alineada al 100% con el código fusionado en `main`.
 
 ## 1. Visión general
 **Take Your Pill** es una aplicación Android nativa (**Kotlin + Jetpack Compose + Material 3**) para el seguimiento diario de medicación. Su diseño **«Calma Botánica · Accesible»** ofrece una interfaz cálida, legible y cómoda para personas mayores, priorizando la **privacidad absoluta**: todos los tratamientos, pautas, historial e imágenes guardadas se almacenan 100% en local, sin cuentas de usuario, sin servidores propios, sin sincronización en la nube, sin ubicación y sin rastreo. La conectividad se limita exclusivamente a consultas de lectura bajo demanda al catálogo público oficial **CIMA (AEMPS)** al dar de alta medicamentos.
@@ -254,3 +254,4 @@ Los grupos deben mostrarse exactamente en este orden (la antigua sección de vis
 | `1.2.1` | `4` | Pop-up obligatorio de confirmación (`«¿Está usted seguro que desea eliminar?»` · **Sí** / **No**) en cualquier borrado de Botiquín e Historial. |
 | `1.2.2` | `5` | Nuevo **Adaptive Icon** artístico 3D de cápsula azul/roja (guiño Matrix), densidades `mdpi`–`xxxhdpi`, capa monocromo Material You e icono de notificaciones `ic_stat_pill`. |
 | `1.3.0` | `6` | **N tomas al día** por medicamento (`+ Añadir hora`, `Cada 12 h`, `Cada 8 h`), dosis estructurada (`Cantidad` + `Unidad`), **Room `v3` (`MIGRATION_2_3`)** con metadatos y foto local, **integración oficial CIMA (AEMPS)** en lectura, **escáner de códigos EAN-13 y GS1 DataMatrix 2D** (CameraX + ML Kit on-device), selector de miniaturas **Caja / Pastilla / Foto propia / Sin foto**, y permisos de **Voz (Gemini / Asistente)** y **Cámara (opcional)** en Onboarding y Ajustes. |
+| `1.3.1` | `7` | **Alarmas exactas con `AlarmManager`** (`DoseAlarmScheduler` + `DoseAlarmReceiver`) resistentes a Doze para cada toma y alerta `+15 min`, rollover diario a las `00:01`, reprogramación automática tras cada alta/edición/posposición/reinicio, solicitud automática del permiso runtime `POST_NOTIFICATIONS` en Android 13+, aviso de bloqueo del sistema y botón **«Probar notificación»** en Ajustes. |

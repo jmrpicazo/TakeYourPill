@@ -6,14 +6,21 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import com.takeyourpill.app.notifications.DoseNotificationHelper
 import com.takeyourpill.app.notifications.ReminderScheduler
@@ -41,6 +48,7 @@ class MainActivity : ComponentActivity() {
             },
             onPermissionsUpdated = { cfg ->
                 ReminderScheduler.syncWithConfig(applicationContext, cfg)
+                app.scheduleAlarmResync()
                 com.takeyourpill.app.voice.VoiceShortcutManager.syncDynamicShortcuts(
                     context = applicationContext,
                     enabled = cfg.permisos.appActionsVoz
@@ -60,17 +68,56 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            var pendingImageCallback by androidx.compose.runtime.remember {
-                androidx.compose.runtime.mutableStateOf<((String) -> Unit)?>(null)
+            val lifecycleOwner = LocalLifecycleOwner.current
+            var systemNotificationsGranted by remember {
+                mutableStateOf(DoseNotificationHelper.hasNotificationPermission(this))
             }
-            var pendingCameraGrantedCallback by androidx.compose.runtime.remember {
-                androidx.compose.runtime.mutableStateOf<(() -> Unit)?>(null)
+            var pendingImageCallback by remember {
+                mutableStateOf<((String) -> Unit)?>(null)
+            }
+            var pendingCameraGrantedCallback by remember {
+                mutableStateOf<(() -> Unit)?>(null)
+            }
+            var pendingTestNotificationAfterGrant by remember {
+                mutableStateOf(false)
+            }
+
+            DisposableEffect(lifecycleOwner) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_RESUME) {
+                        systemNotificationsGranted = DoseNotificationHelper.hasNotificationPermission(this@MainActivity)
+                        (application as? TakeYourPillApplication)?.scheduleAlarmResync()
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose {
+                    lifecycleOwner.lifecycle.removeObserver(observer)
+                }
             }
 
             val notificationPermissionLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.RequestPermission()
             ) { granted ->
-                viewModel.setNotificationsEnabled(granted)
+                val actualGranted = granted && DoseNotificationHelper.hasNotificationPermission(this)
+                systemNotificationsGranted = actualGranted
+                if (actualGranted) {
+                    viewModel.setNotificationsEnabled(true)
+                    (application as? TakeYourPillApplication)?.scheduleAlarmResync()
+                    if (pendingTestNotificationAfterGrant) {
+                        pendingTestNotificationAfterGrant = false
+                        val sent = DoseNotificationHelper.showTestNotification(this)
+                        viewModel.showToast(
+                            if (sent) "Notificación de prueba enviada" else "No se pudo mostrar la notificación",
+                            canUndo = false
+                        )
+                    }
+                } else {
+                    pendingTestNotificationAfterGrant = false
+                    viewModel.showToast(
+                        "Permiso de notificaciones denegado. Actívalo en Ajustes de Android.",
+                        canUndo = false
+                    )
+                }
             }
 
             val cameraPermissionLauncher = rememberLauncherForActivityResult(
@@ -149,6 +196,7 @@ class MainActivity : ComponentActivity() {
 
             TakeYourPillApp(
                 viewModel = viewModel,
+                systemNotificationsGranted = systemNotificationsGranted,
                 onLaunchCsvExport = { suggestedName ->
                     csvExportLauncher.launch(suggestedName)
                 },
@@ -171,6 +219,25 @@ class MainActivity : ComponentActivity() {
                         !DoseNotificationHelper.hasNotificationPermission(this)
                     ) {
                         notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else if (!DoseNotificationHelper.hasNotificationPermission(this)) {
+                        openSystemNotificationSettings()
+                    }
+                },
+                onOpenSystemNotificationSettings = {
+                    openSystemNotificationSettings()
+                },
+                onTestNotification = {
+                    if (DoseNotificationHelper.hasNotificationPermission(this)) {
+                        val sent = DoseNotificationHelper.showTestNotification(this)
+                        viewModel.showToast(
+                            if (sent) "Notificación de prueba enviada" else "No se pudo mostrar la notificación",
+                            canUndo = false
+                        )
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        pendingTestNotificationAfterGrant = true
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        openSystemNotificationSettings()
                     }
                 },
                 onRequestCameraPermission = { onGranted ->
@@ -205,6 +272,19 @@ class MainActivity : ComponentActivity() {
                 }
             )
         }
+    }
+
+    private fun openSystemNotificationSettings() {
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            }
+        } else {
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.fromParts("package", packageName, null)
+            }
+        }
+        runCatching { startActivity(intent) }
     }
 
     override fun onNewIntent(intent: Intent) {

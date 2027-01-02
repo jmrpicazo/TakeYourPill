@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material3.AlertDialog
@@ -87,6 +88,7 @@ fun SettingsScreen(
     currentTimeHhmm: String,
     currentYear: Int,
     pendingRestoreFileName: String?,
+    systemNotificationsGranted: Boolean = true,
     onSelectThemeMode: (ThemeMode) -> Unit,
     onSetNightStart: (String) -> Unit,
     onSetDayStart: (String) -> Unit,
@@ -98,6 +100,8 @@ fun SettingsScreen(
     onConfirmRestore: () -> Unit,
     onCancelRestore: () -> Unit,
     onToggleNotifications: (Boolean) -> Unit,
+    onOpenSystemNotificationSettings: () -> Unit = {},
+    onTestNotification: () -> Unit = {},
     onToggleBackground: (Boolean) -> Unit,
     onToggleAppActions: (Boolean) -> Unit,
     onToggleCamera: (Boolean) -> Unit,
@@ -425,6 +429,26 @@ fun SettingsScreen(
                     checked = config.permisos.notificaciones,
                     onCheckedChange = onToggleNotifications
                 )
+                if (config.permisos.notificaciones && !systemNotificationsGranted) {
+                    Surface(
+                        onClick = onOpenSystemNotificationSettings,
+                        shape = RoundedCornerShape(12.dp),
+                        color = colors.warnSoft,
+                        border = BorderStroke(1.dp, colors.warnBorder),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                    ) {
+                        Text(
+                            text = "Android tiene bloqueadas las notificaciones de esta app. Toca aquí para activarlas en el sistema.",
+                            color = colors.warn,
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
                 HorizontalDivider(thickness = 1.dp, color = colors.border)
                 PermissionSwitchRow(
                     title = "Ejecución en segundo plano",
@@ -453,6 +477,14 @@ fun SettingsScreen(
                         .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    SettingsActionButton(
+                        text = "Probar notificación",
+                        icon = androidx.compose.material.icons.Icons.Outlined.NotificationsActive,
+                        containerColor = colors.tealSoft,
+                        contentColor = colors.teal,
+                        borderColor = null,
+                        onClick = onTestNotification
+                    )
                     SettingsActionButton(
                         text = "Probar comando de voz",
                         icon = androidx.compose.material.icons.Icons.Outlined.Mic,
