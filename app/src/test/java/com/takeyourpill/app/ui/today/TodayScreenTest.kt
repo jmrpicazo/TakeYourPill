@@ -1,7 +1,10 @@
 package com.takeyourpill.app.ui.today
 
 import android.content.Context
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -19,6 +22,7 @@ import com.takeyourpill.app.ui.MainViewModel
 import com.takeyourpill.app.ui.TakeYourPillApp
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -44,9 +48,6 @@ class TodayScreenTest {
 
     private lateinit var db: TakeYourPillDatabase
     private lateinit var configStore: ConfigStore
-    private lateinit var clock: FixedClockProvider
-    private lateinit var repository: TakeYourPillRepository
-    private lateinit var viewModel: MainViewModel
 
     @Before
     fun setUp() {
@@ -56,13 +57,6 @@ class TodayScreenTest {
             .build()
         configStore = ConfigStore(File(tempFolder.root, "config.json"))
         configStore.update { it.copy(onboardingCompletado = true) }
-        clock = FixedClockProvider(
-            date = LocalDate.of(2026, 12, 30),
-            time = LocalTime.of(12, 54)
-        )
-        repository = TakeYourPillRepository(db, configStore, clock)
-        runBlocking { repository.seedSampleData() }
-        viewModel = MainViewModel(repository, clock)
     }
 
     @After
@@ -70,8 +64,20 @@ class TodayScreenTest {
         db.close()
     }
 
+    private fun createViewModelAt(time: LocalTime): MainViewModel {
+        val clock = FixedClockProvider(
+            date = LocalDate.of(2026, 12, 30),
+            time = time
+        )
+        val repository = TakeYourPillRepository(db, configStore, clock)
+        runBlocking { repository.seedSampleData() }
+        return MainViewModel(repository, clock)
+    }
+
     @Test
-    fun sphereDayNightAndTimelineRenderAndMatchMockupControls() {
+    fun futureDoseBlocksConfirmationDisablesActionButtonsShowsProminentTimeAndNavOrder() {
+        // 12:54 -> Ibuprofeno (14:00) and Magnesio (20:00) are future doses
+        val viewModel = createViewModelAt(LocalTime.of(12, 54))
         composeRule.setContent {
             TakeYourPillApp(viewModel = viewModel)
         }
@@ -80,15 +86,26 @@ class TodayScreenTest {
             composeRule.onAllNodesWithText("Ibuprofeno").fetchSemanticsNodes().isNotEmpty()
         }
 
-        // Verify Esfera Day controls matching index.html
+        // Verify bottom navigation order: Hoy (1st) -> Registro (2nd) -> Botiquín (3rd)
+        val xHoy = composeRule.onNodeWithText("Hoy").fetchSemanticsNode().positionInRoot.x
+        val xRegistro = composeRule.onNodeWithText("Registro").fetchSemanticsNode().positionInRoot.x
+        val xBotiquin = composeRule.onNodeWithText("Botiquín").fetchSemanticsNode().positionInRoot.x
+        assertTrue(
+            "Expected Hoy < Registro < Botiquín ($xHoy, $xRegistro, $xBotiquin)",
+            xHoy < xRegistro && xRegistro < xBotiquin
+        )
+
+        // Verify future-dose Esfera controls: prominent 14:00, countdown, NO Confirmar toma, disabled actions
         composeRule.onNodeWithText("Hoy, 30 dic").assertIsDisplayed()
         composeRule.onNodeWithText("1 toma sin confirmar hoy · Paracetamol 12:00").assertIsDisplayed()
         composeRule.onNodeWithText("1 de 4 tomas").assertIsDisplayed()
+        composeRule.onNodeWithText("14:00").assertIsDisplayed()
         composeRule.onNodeWithText("Ibuprofeno").assertIsDisplayed()
-        composeRule.onNodeWithText("400 mg · 14:00").assertIsDisplayed()
-        composeRule.onNodeWithText("Confirmar toma").assertIsDisplayed()
-        composeRule.onNodeWithText("Posponer 15 min").assertIsDisplayed()
-        composeRule.onNodeWithText("Omitir").assertIsDisplayed()
+        composeRule.onNodeWithText("400 mg").assertIsDisplayed()
+        composeRule.onNodeWithText("En 1 h 6 min").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Confirmar toma").assertCountEquals(0)
+        composeRule.onNodeWithText("Posponer 15 min").assertIsDisplayed().assertIsNotEnabled()
+        composeRule.onNodeWithText("Omitir").assertIsDisplayed().assertIsNotEnabled()
         composeRule.onNodeWithText("SIGUIENTE").assertIsDisplayed()
         composeRule.onNodeWithText("Magnesio · 20:00").assertIsDisplayed()
 
@@ -99,7 +116,7 @@ class TodayScreenTest {
         composeRule.waitForIdle()
         composeRule.onRoot().captureRoboImage("src/test/snapshots/hoy_esfera_night.png")
 
-        // Switch back to Day mode and open Timeline view
+        // Switch back to Day mode and open Timeline view -> future doses show "Programada" (no Confirmar)
         composeRule.onNodeWithContentDescription("Cambiar tema").performClick()
         composeRule.onNodeWithContentDescription("Vista Línea temporal").performClick()
         composeRule.waitForIdle()
@@ -109,49 +126,75 @@ class TodayScreenTest {
         composeRule.onNodeWithText("Completada").assertIsDisplayed()
         composeRule.onNodeWithText("Sin confirmar").assertIsDisplayed()
         composeRule.onNodeWithText("Ignorar alerta").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Programada").assertCountEquals(2)
+        composeRule.onAllNodesWithText("Confirmar").assertCountEquals(0)
 
         composeRule.onRoot().captureRoboImage("src/test/snapshots/hoy_timeline_day.png")
     }
 
     @Test
-    fun confirmUndoPostponeAndWarningBannerActionsWork() {
+    fun dueDoseUnlocksAtExactTimeSupportsConfirmUndoPostponeAndDayCompletion() {
+        // 14:00 exact -> Ibuprofeno (14:00) is unlocked; Magnesio (20:00) is still future
+        val viewModel = createViewModelAt(LocalTime.of(14, 0))
         composeRule.setContent {
             TakeYourPillApp(viewModel = viewModel)
         }
 
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText("Ibuprofeno").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Confirmar toma").fetchSemanticsNodes().isNotEmpty()
         }
 
-        // Confirm Ibuprofeno -> counter advances to 2 de 4, focus moves to Magnesio, Undo toast appears
+        composeRule.onNodeWithText("14:00").assertIsDisplayed()
+        composeRule.onNodeWithText("Ibuprofeno").assertIsDisplayed()
+        composeRule.onNodeWithText("Confirmar toma").assertIsDisplayed().assertIsEnabled()
+        composeRule.onNodeWithText("Posponer 15 min").assertIsDisplayed().assertIsEnabled()
+        composeRule.onNodeWithText("Omitir").assertIsDisplayed().assertIsEnabled()
+
+        composeRule.onRoot().captureRoboImage("src/test/snapshots/hoy_esfera_due_day.png")
+
+        // Confirm Ibuprofeno -> counter advances to 2 de 4, focus moves to Magnesio (20:00 -> future!)
         composeRule.onNodeWithText("Confirmar toma").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText("2 de 4 tomas").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("Ibuprofeno confirmada").assertIsDisplayed()
-        composeRule.onNodeWithText("Deshacer").assertIsDisplayed()
         composeRule.onNodeWithText("Magnesio").assertIsDisplayed()
+        composeRule.onNodeWithText("En 6 h").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Confirmar toma").assertCountEquals(0)
+        composeRule.onNodeWithText("Posponer 15 min").assertIsNotEnabled()
 
-        // Undo restores Ibuprofeno as active focus and 1 de 4 tomas
+        // Undo restores Ibuprofeno at 14:00 (due again)
         composeRule.onNodeWithText("Deshacer").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText("1 de 4 tomas").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Confirmar toma").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Ibuprofeno").assertIsDisplayed()
 
-        // Postpone 15 min shifts 14:00 -> 14:15
+        // Postpone 15 min shifts 14:00 -> 14:15 (now future at 14:00 -> locks buttons again!)
         composeRule.onNodeWithText("Posponer 15 min").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText("400 mg · 14:15").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("14:15").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("En 15 min").assertIsDisplayed()
+        composeRule.onNodeWithText("Posponer 15 min").assertIsNotEnabled()
+    }
+
+    @Test
+    fun allDosesCompletedShowsCompletionStateSnapshot() {
+        // 20:05 -> Ibuprofeno (14:00, warning), Paracetamol (12:00, warning), Magnesio (20:00, due)
+        val viewModel = createViewModelAt(LocalTime.of(20, 5))
+        composeRule.setContent {
+            TakeYourPillApp(viewModel = viewModel)
         }
 
-        // Resolve today's warning via banner "La tomé" -> badge drops from 5 to 4
-        composeRule.onNodeWithText("La tomé").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText("4").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Magnesio").fetchSemanticsNodes().isNotEmpty()
         }
 
-        // Confirm remaining 2 doses -> Day completed screen!
+        // Confirm Magnesio (20:00), then remaining 2 warnings (Paracetamol & Ibuprofeno)
+        composeRule.onNodeWithText("Confirmar toma").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("2 de 4 tomas").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithText("Confirmar toma").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText("3 de 4 tomas").fetchSemanticsNodes().isNotEmpty()

@@ -15,12 +15,15 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,6 +45,7 @@ fun DoseCard(
     dose: DoseLogEntity,
     effectiveStatus: DoseStatus,
     isFocus: Boolean,
+    isFuture: Boolean = false,
     highlighted: Boolean = false,
     onConfirm: (Long) -> Unit,
     onMarkLate: (Long) -> Unit,
@@ -112,18 +116,30 @@ fun DoseCard(
                             effectiveStatus == DoseStatus.WARNING -> colors.warn
                             effectiveStatus == DoseStatus.COMPLETED -> colors.green
                             effectiveStatus == DoseStatus.PENDING && isFocus -> colors.teal
+                            effectiveStatus == DoseStatus.PENDING -> colors.text
                             else -> colors.muted
                         }
-                        Text(
-                            text = dose.scheduledTime,
-                            color = timeColor,
-                            style = TextStyle(
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFeatureSettings = "tnum"
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Schedule,
+                                contentDescription = null,
+                                tint = timeColor,
+                                modifier = Modifier.size(16.dp)
                             )
-                        )
-                        Spacer(modifier = Modifier.height(3.dp))
+                            Text(
+                                text = dose.scheduledTime,
+                                color = timeColor,
+                                style = TextStyle(
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontFeatureSettings = "tnum"
+                                )
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = dose.treatmentName,
                             color = if (effectiveStatus == DoseStatus.IGNORED || effectiveStatus == DoseStatus.OMITTED) {
@@ -158,25 +174,30 @@ fun DoseCard(
 
                     Spacer(modifier = Modifier.width(10.dp))
 
-                    when (effectiveStatus) {
-                        DoseStatus.WARNING -> StatusBadge(
+                    when {
+                        effectiveStatus == DoseStatus.WARNING -> StatusBadge(
                             text = "Sin confirmar",
                             style = BadgeStyle.WARN
                         )
-                        DoseStatus.COMPLETED -> StatusBadge(
+                        effectiveStatus == DoseStatus.COMPLETED -> StatusBadge(
                             text = if (dose.isLate) "Registro tardío" else "Completada",
                             style = BadgeStyle.GREEN,
                             leadingIcon = Icons.Rounded.Check
                         )
-                        DoseStatus.IGNORED -> StatusBadge(
+                        effectiveStatus == DoseStatus.IGNORED -> StatusBadge(
                             text = "Alerta ignorada",
                             style = BadgeStyle.OMITTED
                         )
-                        DoseStatus.OMITTED -> StatusBadge(
+                        effectiveStatus == DoseStatus.OMITTED -> StatusBadge(
                             text = "Omitida",
                             style = BadgeStyle.OMITTED
                         )
-                        DoseStatus.PENDING -> TomaClaraPillButton(
+                        effectiveStatus == DoseStatus.PENDING && isFuture -> StatusBadge(
+                            text = "Programada",
+                            style = BadgeStyle.PENDING,
+                            leadingIcon = Icons.Outlined.Schedule
+                        )
+                        else -> TomaClaraPillButton(
                             text = "Confirmar",
                             onClick = { onConfirm(dose.id) },
                             containerColor = if (isFocus) colors.teal else colors.tealSoft,

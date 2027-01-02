@@ -1,6 +1,6 @@
-# Take Your Pill — Especificación Técnica y Funcional (`v1.3.1`)
+# Take Your Pill — Especificación Técnica y Funcional (`v1.3.2`)
 
-> **Última actualización:** `v1.3.1` (`versionCode = 7`, Room schema `v3`) — alineada al 100% con el código fusionado en `main`.
+> **Última actualización:** `v1.3.2` (`versionCode = 8`, Room schema `v3`) — alineada al 100% con el código fusionado en `main`.
 
 ## 1. Visión general
 **Take Your Pill** es una aplicación Android nativa (**Kotlin + Jetpack Compose + Material 3**) para el seguimiento diario de medicación. Su diseño **«Calma Botánica · Accesible»** ofrece una interfaz cálida, legible y cómoda para personas mayores, priorizando la **privacidad absoluta**: todos los tratamientos, pautas, historial e imágenes guardadas se almacenan 100% en local, sin cuentas de usuario, sin servidores propios, sin sincronización en la nube, sin ubicación y sin rastreo. La conectividad se limita exclusivamente a consultas de lectura bajo demanda al catálogo público oficial **CIMA (AEMPS)** al dar de alta medicamentos.
@@ -116,25 +116,27 @@ Se persiste localmente en el almacenamiento privado de la app (`ConfigStore`, no
 
 ## 4. Estructura de Pantallas y Navegación
 
-La navegación principal usa una **barra inferior persistente** con 3 pestañas:
+La navegación principal usa una **barra inferior persistente** con 3 pestañas en este orden:
 1. **Hoy**
-2. **Botiquín**
-3. **Historial** (muestra un badge numérico ámbar si existen tomas en estado `warning` sin resolver).
+2. **Registro** (entre Hoy y Botiquín; muestra un badge numérico ámbar si existen tomas en estado `warning` sin resolver).
+3. **Botiquín**
 
-La cabecera superior muestra la marca **Take Your Pill** en `Hoy` y `Botiquín`, el título de la sección y el acceso a **Ajustes** mediante el icono de engranaje (con botón de volver `←`).
+La cabecera superior muestra la marca **Take Your Pill** en `Hoy` y `Botiquín`, el título de la sección (`Registro`, `Botiquín`, `Ajustes` o fecha de `Hoy`) y el acceso a **Ajustes** mediante el icono de engranaje (con botón de volver `←`).
 
 ### 4.1. Hoy (Esfera y Línea Temporal)
 - **Cabecera:** Marca `Take Your Pill`, título de fecha (ej. `Hoy, 30 dic`), selector tipo píldora para alternar entre **Esfera** y **Línea Temporal**, botón rápido de tema Día/Noche y engranaje de **Ajustes**.
-- **Banner compacto de alertas (condicional):** Si hoy hay tomas en `warning`, aparece una tarjeta ámbar cálido con el contador y el nombre/hora de la primera, con dos botones: `La tomé` y `Revisar` (abre Historial en el día de hoy).
+- **Banner compacto de alertas (condicional):** Si hoy hay tomas en `warning`, aparece una tarjeta ámbar cálido con el contador y el nombre/hora de la primera, con dos botones: `La tomé` y `Revisar` (abre **Registro** en el día de hoy).
 - **Vista Esfera (anillo de 8 segmentos + dial cerámico):**
   - El anillo tiene **siempre 8 franjas** (nunca 12) con halo luminoso suave en modo noche.
   - Los segmentos se reparten proporcionalmente entre las tomas del día según su estado: verde (completada), ámbar (`warning`), gris pizarra (omitida/ignorada), azul petróleo/teal (toma activa/en foco) y gris neutro (pendiente).
-  - En el interior: dial cerámico elevado (`234 dp`) con miniatura circular local del medicamento (si tiene foto) o icono, contador (`X de Y tomas`), nombre de la toma activa, dosis/hora (números tabulares) y botón principal `Confirmar toma`.
-  - Debajo del anillo: píldoras táctiles `Posponer 15 min` y `Omitir`.
+  - En el interior: dial cerámico elevado (`234 dp`) con cabecera compacta (miniatura circular local del medicamento o icono + contador `X de Y tomas`), **cápsula protagonista de la hora programada** (`23 sp` negrita tabular con icono de reloj), nombre del medicamento, dosis y estado/acción:
+    - **Toma futura (`ahora < hora programada`, desbloqueo exacto al minuto):** no se muestra botón `Confirmar toma`; en su lugar aparece una cápsula informativa con el tiempo restante (`En 45 min`, `En 1 h 6 min`) y un ticker al cambio de minuto desbloquea los controles automáticamente al llegar la hora exacta.
+    - **Toma en hora o en `warning` (`ahora >= hora programada`):** botón principal `Confirmar toma`.
+  - Debajo del anillo: píldoras táctiles `Posponer 15 min` y `Omitir`, **ambas desactivadas** mientras la toma enfocada sea futura y habilitadas al alcanzar la hora exacta.
   - Debajo de las acciones: tarjeta `Siguiente` (o `Mañana` si ya se completó el día).
 - **Vista Línea Temporal:**
   - Barra de progreso diario (`Progreso diario · X%`).
-  - Lista vertical cronológica conectada por un riel con puntos de estado (con check en completadas) y tarjetas de toma interactivas.
+  - Lista vertical cronológica conectada por un riel con puntos de estado y tarjetas `DoseCard` con la **hora destacada (`17 sp` negrita con reloj)**. Las tomas futuras muestran el badge **`Programada`** sin botón `Confirmar` hasta llegar a su hora exacta.
 
 ### 4.2. Botiquín
 - Botón principal `+ Añadir medicamento` que despliega un formulario inline (`Nuevo medicamento` / `Editar medicamento`).
@@ -255,3 +257,4 @@ Los grupos deben mostrarse exactamente en este orden (la antigua sección de vis
 | `1.2.2` | `5` | Nuevo **Adaptive Icon** artístico 3D de cápsula azul/roja (guiño Matrix), densidades `mdpi`–`xxxhdpi`, capa monocromo Material You e icono de notificaciones `ic_stat_pill`. |
 | `1.3.0` | `6` | **N tomas al día** por medicamento (`+ Añadir hora`, `Cada 12 h`, `Cada 8 h`), dosis estructurada (`Cantidad` + `Unidad`), **Room `v3` (`MIGRATION_2_3`)** con metadatos y foto local, **integración oficial CIMA (AEMPS)** en lectura, **escáner de códigos EAN-13 y GS1 DataMatrix 2D** (CameraX + ML Kit on-device), selector de miniaturas **Caja / Pastilla / Foto propia / Sin foto**, y permisos de **Voz (Gemini / Asistente)** y **Cámara (opcional)** en Onboarding y Ajustes. |
 | `1.3.1` | `7` | **Alarmas exactas con `AlarmManager`** (`DoseAlarmScheduler` + `DoseAlarmReceiver`) resistentes a Doze para cada toma y alerta `+15 min`, rollover diario a las `00:01`, reprogramación automática tras cada alta/edición/posposición/reinicio, solicitud automática del permiso runtime `POST_NOTIFICATIONS` en Android 13+, aviso de bloqueo del sistema y botón **«Probar notificación»** en Ajustes. |
+| `1.3.2` | `8` | Barra inferior reordenada (**Hoy · Registro · Botiquín**) renombrando *Historial* a **Registro**, protagonismo visual de la hora programada en Esfera (`23 sp` tabular) y Lista (`17 sp`), bloqueo estricto de confirmación en tomas futuras hasta la hora exacta (con cuenta atrás, botones `Posponer 15 min` y `Omitir` desactivados, badge `Programada` en lista y refresco automático al cambio de minuto). |

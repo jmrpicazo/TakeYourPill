@@ -32,6 +32,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Medication
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
@@ -113,6 +114,8 @@ fun TodayScreen(
             DefaultView.SPHERE -> TodaySphereContent(
                 todayDoses = todayDoses,
                 effectiveStatuses = effectiveStatuses,
+                todayKey = todayKey,
+                currentTimeHhmm = currentTimeHhmm,
                 completed = completed,
                 total = total,
                 warnings = warnings,
@@ -129,6 +132,8 @@ fun TodayScreen(
             DefaultView.TIMELINE -> TodayTimelineContent(
                 todayDoses = todayDoses,
                 effectiveStatuses = effectiveStatuses,
+                todayKey = todayKey,
+                currentTimeHhmm = currentTimeHhmm,
                 completed = completed,
                 total = total,
                 warnings = warnings,
@@ -230,6 +235,8 @@ private fun TodayWarningBanner(
 private fun TodaySphereContent(
     todayDoses: List<DoseLogEntity>,
     effectiveStatuses: Map<Long, DoseStatus>,
+    todayKey: String,
+    currentTimeHhmm: String,
     completed: Int,
     total: Int,
     warnings: List<DoseLogEntity>,
@@ -245,6 +252,20 @@ private fun TodaySphereContent(
     val colors = TomaClaraTheme.colors
     val nextDose = pending.firstOrNull { it.id != focusDose?.id }
     val firstActiveTreatment = treatments.firstOrNull { it.treatment.active }
+    val isFutureFocus = focusDose != null && DoseStatusEvaluator.isFutureDose(
+        dose = focusDose,
+        todayKey = todayKey,
+        currentTimeHhmm = currentTimeHhmm
+    )
+    val minutesUntilFocus = if (focusDose != null && isFutureFocus) {
+        DoseStatusEvaluator.minutesUntilDose(
+            dose = focusDose,
+            todayKey = todayKey,
+            currentTimeHhmm = currentTimeHhmm
+        )
+    } else {
+        0
+    }
 
     Column(
         modifier = Modifier
@@ -290,13 +311,13 @@ private fun TodaySphereContent(
                     shadowElevation = if (colors.isDark) 8.dp else 5.dp
                 ) {
                     AnimatedContent(
-                        targetState = Triple(focusDose?.id, completed, total),
+                        targetState = Triple(focusDose?.id, completed, isFutureFocus),
                         transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(150)) },
                         label = "sphereCenter",
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 20.dp, vertical = 18.dp)
-                    ) { (_, doneCount, totalCount) ->
+                            .padding(horizontal = 18.dp, vertical = 14.dp)
+                    ) { (_, doneCount, futureState) ->
                         Column(
                             modifier = Modifier.fillMaxSize(),
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -311,67 +332,142 @@ private fun TodaySphereContent(
                                 val focusBitmap = remember(focusImagePath) {
                                     com.takeyourpill.app.data.local.ImageStorageManager.loadBitmap(focusImagePath)
                                 }
-                                if (focusBitmap != null) {
-                                    androidx.compose.foundation.Image(
-                                        bitmap = focusBitmap.asImageBitmap(),
-                                        contentDescription = focusDose.treatmentName,
-                                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                                        modifier = Modifier
-                                            .size(44.dp)
-                                            .clip(CircleShape)
-                                            .border(1.5.dp, colors.border, CircleShape)
-                                    )
-                                } else {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Medication,
-                                        contentDescription = null,
-                                        tint = colors.muted,
-                                        modifier = Modifier.size(24.dp)
+
+                                // Compact top header: photo/icon + daily counter
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    if (focusBitmap != null) {
+                                        androidx.compose.foundation.Image(
+                                            bitmap = focusBitmap.asImageBitmap(),
+                                            contentDescription = focusDose.treatmentName,
+                                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                            modifier = Modifier
+                                                .size(28.dp)
+                                                .clip(CircleShape)
+                                                .border(1.dp, colors.border, CircleShape)
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Medication,
+                                            contentDescription = null,
+                                            tint = colors.muted,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = "$doneCount de $total tomas",
+                                        color = colors.muted,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                 }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "$doneCount de $totalCount tomas",
-                                    color = colors.muted,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
+
+                                Spacer(modifier = Modifier.height(6.dp))
+
+                                // Hero time capsule: prominent scheduled time alongside medication name
+                                val timeBg = when {
+                                    isWarnFocus -> colors.warnSoft
+                                    futureState -> colors.tealSoft
+                                    else -> colors.tealSoft
+                                }
+                                val timeFg = when {
+                                    isWarnFocus -> colors.warn
+                                    else -> colors.teal
+                                }
+                                val timeBorder = when {
+                                    isWarnFocus -> colors.warnBorder
+                                    else -> colors.teal.copy(alpha = 0.28f)
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = timeBg,
+                                    border = BorderStroke(1.dp, timeBorder)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Schedule,
+                                            contentDescription = null,
+                                            tint = timeFg,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Text(
+                                            text = focusDose.scheduledTime,
+                                            color = timeFg,
+                                            style = TextStyle(
+                                                fontSize = 23.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                letterSpacing = (-0.4).sp,
+                                                fontFeatureSettings = "tnum"
+                                            )
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(6.dp))
+
                                 Text(
                                     text = focusDose.treatmentName,
                                     color = colors.text,
-                                    fontSize = 24.sp,
+                                    fontSize = 20.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    letterSpacing = (-0.5).sp,
+                                    letterSpacing = (-0.4).sp,
+                                    lineHeight = 23.sp,
                                     textAlign = TextAlign.Center,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                Spacer(modifier = Modifier.height(3.dp))
+                                Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = "${focusDose.dose} · ${focusDose.scheduledTime}",
+                                    text = focusDose.dose,
                                     color = colors.muted,
-                                    style = TextStyle(
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+
+                                Spacer(modifier = Modifier.height(10.dp))
+
+                                if (futureState) {
+                                    // Future dose: confirmation blocked strictly until scheduledTime
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = colors.subtle,
+                                        border = BorderStroke(1.dp, colors.border)
+                                    ) {
+                                        Text(
+                                            text = DoseStatusEvaluator.formatCountdownSpanish(minutesUntilFocus),
+                                            color = colors.muted,
+                                            style = TextStyle(
+                                                fontSize = 13.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontFeatureSettings = "tnum"
+                                            ),
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                                        )
+                                    }
+                                } else {
+                                    TomaClaraPillButton(
+                                        text = "Confirmar toma",
+                                        onClick = {
+                                            if (isWarnFocus) onMarkLate(focusDose.id)
+                                            else onConfirmDose(focusDose.id)
+                                        },
+                                        containerColor = colors.teal,
+                                        contentColor = Color.White,
+                                        minHeight = 44.dp,
                                         fontSize = 14.5.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        fontFeatureSettings = "tnum"
-                                    ),
-                                    textAlign = TextAlign.Center
-                                )
-                                Spacer(modifier = Modifier.height(12.dp))
-                                TomaClaraPillButton(
-                                    text = "Confirmar toma",
-                                    onClick = {
-                                        if (isWarnFocus) onMarkLate(focusDose.id)
-                                        else onConfirmDose(focusDose.id)
-                                    },
-                                    containerColor = colors.teal,
-                                    contentColor = Color.White,
-                                    minHeight = 48.dp,
-                                    fontSize = 15.5.sp,
-                                    elevation = 4.dp,
-                                    contentPadding = PaddingValues(horizontal = 22.dp, vertical = 11.dp)
-                                )
+                                        elevation = 4.dp,
+                                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 9.dp)
+                                    )
+                                }
                             } else {
                                 Box(
                                     modifier = Modifier
@@ -389,14 +485,14 @@ private fun TodaySphereContent(
                                 }
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = "$doneCount de $totalCount tomas",
+                                    text = "$doneCount de $total tomas",
                                     color = colors.muted,
                                     fontSize = 13.5.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = if (totalCount == 0) "Sin tomas hoy" else "¡Día completado!",
+                                    text = if (total == 0) "Sin tomas hoy" else "¡Día completado!",
                                     color = colors.text,
                                     fontSize = 21.sp,
                                     fontWeight = FontWeight.Bold,
@@ -404,7 +500,7 @@ private fun TodaySphereContent(
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = if (totalCount == 0) "Añade un medicamento en Botiquín" else "Todo registrado por hoy",
+                                    text = if (total == 0) "Añade un medicamento en Botiquín" else "Todo registrado por hoy",
                                     color = colors.muted,
                                     fontSize = 13.5.sp,
                                     textAlign = TextAlign.Center
@@ -415,7 +511,7 @@ private fun TodaySphereContent(
                 }
             }
 
-            // Accessible tactile pill buttons cleanly below the ring (Propuesta v2)
+            // Tactile pill buttons below the ring — both disabled while focus dose is future
             if (focusDose != null) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -424,6 +520,7 @@ private fun TodaySphereContent(
                     TomaClaraPillButton(
                         text = "Posponer 15 min",
                         onClick = { onPostponeDose(focusDose.id) },
+                        enabled = !isFutureFocus,
                         containerColor = colors.card,
                         contentColor = colors.teal,
                         borderColor = colors.border,
@@ -435,6 +532,7 @@ private fun TodaySphereContent(
                     TomaClaraPillButton(
                         text = "Omitir",
                         onClick = { onOmitDose(focusDose.id) },
+                        enabled = !isFutureFocus,
                         containerColor = colors.card,
                         contentColor = colors.muted,
                         borderColor = colors.border,
@@ -613,6 +711,8 @@ fun EightSegmentRing(
 private fun TodayTimelineContent(
     todayDoses: List<DoseLogEntity>,
     effectiveStatuses: Map<Long, DoseStatus>,
+    todayKey: String,
+    currentTimeHhmm: String,
     completed: Int,
     total: Int,
     warnings: List<DoseLogEntity>,
@@ -703,6 +803,11 @@ private fun TodayTimelineContent(
                 todayDoses.forEachIndexed { index, dose ->
                     val status = effectiveStatuses[dose.id] ?: dose.status
                     val isFocus = dose.id == focusDoseId
+                    val isFuture = DoseStatusEvaluator.isFutureDose(
+                        dose = dose,
+                        todayKey = todayKey,
+                        currentTimeHhmm = currentTimeHhmm
+                    )
                     val isLast = index == todayDoses.lastIndex
 
                     Row(
@@ -783,6 +888,7 @@ private fun TodayTimelineContent(
                                 dose = dose,
                                 effectiveStatus = status,
                                 isFocus = isFocus,
+                                isFuture = isFuture,
                                 onConfirm = onConfirmDose,
                                 onMarkLate = onMarkLate,
                                 onIgnoreWarning = onIgnoreWarning

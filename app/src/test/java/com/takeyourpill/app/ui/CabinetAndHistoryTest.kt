@@ -184,7 +184,7 @@ class CabinetAndHistoryTest {
             composeRule.onAllNodesWithText("5").fetchSemanticsNodes().isNotEmpty()
         }
 
-        composeRule.onNodeWithText("Historial").performClick()
+        composeRule.onNodeWithText("Registro").performClick()
         composeRule.waitForIdle()
 
         // Verify strict SPEC §4.3 controls & absence of backup/export block

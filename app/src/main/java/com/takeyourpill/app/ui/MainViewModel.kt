@@ -160,6 +160,7 @@ class MainViewModel(
 ) : ViewModel() {
 
     private val navState = MutableStateFlow(NavUiState())
+    private val clockTick = MutableStateFlow(0L)
     private val _cimaState = MutableStateFlow(CimaUiState())
     val cimaState: StateFlow<CimaUiState> = _cimaState.asStateFlow()
 
@@ -171,8 +172,9 @@ class MainViewModel(
         repository.config,
         repository.observeTreatments(),
         repository.observeAllDoseLogs(),
-        navState
-    ) { config, treatments, allLogs, nav ->
+        navState,
+        clockTick
+    ) { config, treatments, allLogs, nav, _ ->
         val todayDate = clockProvider.todayDate()
         val todayKey = clockProvider.todayKey()
         val nowHhmm = clockProvider.currentTimeHhmm()
@@ -238,6 +240,16 @@ class MainViewModel(
     init {
         viewModelScope.launch {
             repository.ensureTodayDosesGenerated()
+        }
+        if (clockProvider is com.takeyourpill.app.domain.SystemClockProvider) {
+            viewModelScope.launch(Dispatchers.Default) {
+                while (true) {
+                    val now = System.currentTimeMillis()
+                    val delayToNextMinute = (60_000L - (now % 60_000L)) + 250L
+                    delay(delayToNextMinute)
+                    clockTick.update { it + 1L }
+                }
+            }
         }
     }
 

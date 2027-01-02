@@ -343,6 +343,11 @@ fun HistoryScreen(
                             currentTimeHhmm = currentTimeHhmm,
                             graceMinutes = graceMinutes
                         )
+                        val isFuture = DoseStatusEvaluator.isFutureDose(
+                            dose = dose,
+                            todayKey = todayKey,
+                            currentTimeHhmm = currentTimeHhmm
+                        )
                         SwipeToDeleteHistoryRow(
                             dose = dose,
                             onDelete = { onDeleteDoseLog(dose.id) }
@@ -351,6 +356,7 @@ fun HistoryScreen(
                                 dose = dose,
                                 effectiveStatus = effectiveStatus,
                                 isFocus = false,
+                                isFuture = isFuture,
                                 highlighted = dose.id == highlightDoseId,
                                 onConfirm = onConfirmDose,
                                 onMarkLate = onMarkLate,
