@@ -3,7 +3,9 @@ package com.takeyourpill.app.domain
 import com.takeyourpill.app.data.local.entity.DoseLogEntity
 import com.takeyourpill.app.data.model.DoseStatus
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DoseStatusEvaluatorTest {
@@ -135,5 +137,22 @@ class DoseStatusEvaluatorTest {
                 "12:54"
             )
         )
+    }
+
+    @Test
+    fun futureDoseStrictExactBoundaryAndCountdownFormatting() {
+        val dose = log(time = "09:00", status = DoseStatus.PENDING)
+        assertTrue(DoseStatusEvaluator.isFutureDose(dose, today, "08:59"))
+        assertEquals(1, DoseStatusEvaluator.minutesUntilDose(dose, today, "08:59"))
+        assertFalse(DoseStatusEvaluator.isFutureDose(dose, today, "09:00"))
+        assertEquals(0, DoseStatusEvaluator.minutesUntilDose(dose, today, "09:00"))
+        assertFalse(DoseStatusEvaluator.isFutureDose(dose, today, "09:05"))
+
+        val completed = log(time = "09:00", status = DoseStatus.COMPLETED)
+        assertFalse(DoseStatusEvaluator.isFutureDose(completed, today, "08:00"))
+
+        assertEquals("En 45 min", DoseStatusEvaluator.formatCountdownSpanish(45))
+        assertEquals("En 1 h", DoseStatusEvaluator.formatCountdownSpanish(60))
+        assertEquals("En 1 h 6 min", DoseStatusEvaluator.formatCountdownSpanish(66))
     }
 }

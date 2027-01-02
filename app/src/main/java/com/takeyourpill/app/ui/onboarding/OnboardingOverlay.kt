@@ -437,7 +437,7 @@ private fun OnboardingStepDone() {
         )
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            text = "Ya puedes registrar tus tomas desde la esfera diaria, revisar el calendario en Historial y gestionar tus copias desde Ajustes.",
+            text = "Ya puedes registrar tus tomas desde la esfera diaria, revisar el calendario en Registro y gestionar tus copias desde Ajustes.",
             color = colors.muted,
             fontSize = 16.sp,
             lineHeight = 24.sp

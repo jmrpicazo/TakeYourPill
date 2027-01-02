@@ -298,7 +298,7 @@ fun AppTopHeader(
     val title = when (activeTab) {
         AppTab.HOY -> todayHeaderTitle
         AppTab.BOTIQUIN -> "Botiquín"
-        AppTab.HISTORIAL -> "Historial"
+        AppTab.HISTORIAL -> "Registro"
         AppTab.AJUSTES -> "Ajustes"
     }
     val showEyebrow = activeTab == AppTab.HOY || activeTab == AppTab.BOTIQUIN
@@ -478,19 +478,19 @@ fun AppBottomNavBar(
                 modifier = Modifier.weight(1f)
             )
             BottomNavItem(
+                label = "Registro",
+                icon = Icons.Outlined.History,
+                selected = activeTab == AppTab.HISTORIAL,
+                badgeCount = totalWarnings,
+                onClick = { onSelectTab(AppTab.HISTORIAL) },
+                modifier = Modifier.weight(1f)
+            )
+            BottomNavItem(
                 label = "Botiquín",
                 icon = Icons.Outlined.MedicalServices,
                 selected = activeTab == AppTab.BOTIQUIN,
                 badgeCount = 0,
                 onClick = { onSelectTab(AppTab.BOTIQUIN) },
-                modifier = Modifier.weight(1f)
-            )
-            BottomNavItem(
-                label = "Historial",
-                icon = Icons.Outlined.History,
-                selected = activeTab == AppTab.HISTORIAL,
-                badgeCount = totalWarnings,
-                onClick = { onSelectTab(AppTab.HISTORIAL) },
                 modifier = Modifier.weight(1f)
             )
         }
@@ -639,6 +639,7 @@ fun TomaClaraPillButton(
     containerColor: Color,
     contentColor: Color,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     borderColor: Color? = null,
     cornerRadius: Dp = 999.dp,
     minHeight: Dp = 46.dp,
@@ -650,14 +651,19 @@ fun TomaClaraPillButton(
     val haptics = LocalHapticFeedback.current
     Surface(
         onClick = {
-            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            onClick()
+            if (enabled) {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            }
         },
-        modifier = modifier.heightIn(min = minHeight),
+        enabled = enabled,
+        modifier = modifier
+            .heightIn(min = minHeight)
+            .alpha(if (enabled) 1f else 0.42f),
         shape = RoundedCornerShape(cornerRadius),
         color = containerColor,
         border = borderColor?.let { BorderStroke(1.dp, it) },
-        shadowElevation = elevation
+        shadowElevation = if (enabled) elevation else 0.dp
     ) {
         Row(
             modifier = Modifier.padding(contentPadding),

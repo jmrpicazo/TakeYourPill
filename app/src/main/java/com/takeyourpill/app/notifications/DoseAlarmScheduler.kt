@@ -9,6 +9,8 @@ import com.takeyourpill.app.data.model.DoseStatus
 import com.takeyourpill.app.data.repository.TakeYourPillRepository
 import com.takeyourpill.app.domain.ClockProvider
 import com.takeyourpill.app.domain.TimeUtils
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.LocalTime
 import java.time.ZoneId
 
@@ -26,6 +28,7 @@ object DoseAlarmScheduler {
     private const val PREFS_ALARMS = "takeyourpill_scheduled_alarms"
     private const val KEY_REQUEST_CODES = "scheduled_request_codes"
     private const val ROLLOVER_REQUEST_CODE = 900_001
+    private val scheduleMutex = Mutex()
 
     data class ScheduleSummary(
         val doseAlarmsScheduled: Int,
@@ -37,16 +40,16 @@ object DoseAlarmScheduler {
         repository: TakeYourPillRepository,
         clockProvider: ClockProvider,
         zoneId: ZoneId = ZoneId.systemDefault()
-    ): ScheduleSummary {
+    ): ScheduleSummary = scheduleMutex.withLock {
         val appContext = context.applicationContext
         val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
-            ?: return ScheduleSummary(0, false)
+            ?: return@withLock ScheduleSummary(0, false)
 
         cancelAll(appContext)
 
         val config = repository.config.value
         if (!config.permisos.notificaciones || !config.permisos.segundoPlano) {
-            return ScheduleSummary(0, false)
+            return@withLock ScheduleSummary(0, false)
         }
 
         DoseNotificationHelper.ensureChannels(appContext)

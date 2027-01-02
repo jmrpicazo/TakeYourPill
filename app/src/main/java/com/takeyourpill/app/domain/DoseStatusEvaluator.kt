@@ -33,6 +33,42 @@ object DoseStatusEvaluator {
         return DoseStatus.PENDING
     }
 
+    fun isFutureDose(
+        dose: DoseLogEntity,
+        todayKey: String,
+        currentTimeHhmm: String
+    ): Boolean {
+        if (dose.status != DoseStatus.PENDING) return false
+        if (dose.dateKey > todayKey) return true
+        if (dose.dateKey < todayKey) return false
+        val nowMin = TimeUtils.parseHhmmToMinutes(currentTimeHhmm)
+        val scheduledMin = TimeUtils.parseHhmmToMinutes(dose.scheduledTime)
+        return nowMin < scheduledMin
+    }
+
+    fun minutesUntilDose(
+        dose: DoseLogEntity,
+        todayKey: String,
+        currentTimeHhmm: String
+    ): Int {
+        if (!isFutureDose(dose, todayKey, currentTimeHhmm)) return 0
+        if (dose.dateKey > todayKey) return 24 * 60
+        val nowMin = TimeUtils.parseHhmmToMinutes(currentTimeHhmm)
+        val scheduledMin = TimeUtils.parseHhmmToMinutes(dose.scheduledTime)
+        return (scheduledMin - nowMin).coerceAtLeast(0)
+    }
+
+    fun formatCountdownSpanish(minutes: Int): String {
+        val safe = minutes.coerceAtLeast(1)
+        val hours = safe / 60
+        val mins = safe % 60
+        return when {
+            hours == 0 -> "En $mins min"
+            mins == 0 -> "En $hours h"
+            else -> "En $hours h $mins min"
+        }
+    }
+
     fun selectFocusDose(
         todayDoses: List<DoseLogEntity>,
         todayKey: String,
