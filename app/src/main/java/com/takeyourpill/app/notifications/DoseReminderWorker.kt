@@ -8,6 +8,12 @@ import com.takeyourpill.app.data.model.DoseStatus
 import com.takeyourpill.app.domain.DoseStatusEvaluator
 import com.takeyourpill.app.domain.TimeUtils
 
+/**
+ * Resilient periodic safety-net worker:
+ * 1. Ensures today's doses are generated and refreshes exact AlarmManager wakeups.
+ * 2. Delivers any due reminder or warning notification that has not already been posted today
+ *    (deduplicated via [DoseNotificationHelper.wasNotified]), protecting against OEM alarm kills.
+ */
 class DoseReminderWorker(
     appContext: Context,
     workerParams: WorkerParameters
@@ -29,16 +35,25 @@ class DoseReminderWorker(
             return Result.success()
         }
 
+        // Keep exact AlarmManager schedule fresh on every periodic wake
+        DoseAlarmScheduler.rescheduleAll(
+            context = applicationContext,
+            repository = repository,
+            clockProvider = clock
+        )
+
         val todayKey = clock.todayKey()
         val nowHhmm = clock.currentTimeHhmm()
         val nowMin = TimeUtils.parseHhmmToMinutes(nowHhmm)
         val graceMin = config.margenAlertaMin
 
-        val todayLogs = repository.getAllDoseLogsSnapshot().filter { it.dateKey == todayKey }
+        val todayLogs = repository.getDoseLogsByDate(todayKey)
         for (dose in todayLogs) {
             if (dose.status != DoseStatus.PENDING) continue
             val schedMin = TimeUtils.parseHhmmToMinutes(dose.scheduledTime)
             val delta = nowMin - schedMin
+            if (delta < 0) continue
+
             val effective = DoseStatusEvaluator.effectiveStatus(
                 dose = dose,
                 todayKey = todayKey,
@@ -46,19 +61,23 @@ class DoseReminderWorker(
                 graceMinutes = graceMin
             )
             when {
-                effective == DoseStatus.WARNING && delta in (graceMin + 1)..(graceMin + 30) -> {
-                    DoseNotificationHelper.showDoseNotification(
-                        context = applicationContext,
-                        dose = dose,
-                        isWarning = true
-                    )
+                effective == DoseStatus.WARNING -> {
+                    if (!DoseNotificationHelper.wasNotified(applicationContext, dose, isWarning = true)) {
+                        DoseNotificationHelper.showDoseNotification(
+                            context = applicationContext,
+                            dose = dose,
+                            isWarning = true
+                        )
+                    }
                 }
                 effective == DoseStatus.PENDING && delta in 0..graceMin -> {
-                    DoseNotificationHelper.showDoseNotification(
-                        context = applicationContext,
-                        dose = dose,
-                        isWarning = false
-                    )
+                    if (!DoseNotificationHelper.wasNotified(applicationContext, dose, isWarning = false)) {
+                        DoseNotificationHelper.showDoseNotification(
+                            context = applicationContext,
+                            dose = dose,
+                            isWarning = false
+                        )
+                    }
                 }
             }
         }

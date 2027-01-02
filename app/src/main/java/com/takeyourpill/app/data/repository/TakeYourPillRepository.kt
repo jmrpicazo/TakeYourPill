@@ -26,7 +26,8 @@ data class UndoSnapshot(
 class TakeYourPillRepository(
     private val database: TakeYourPillDatabase,
     private val configStore: ConfigStore,
-    private val clockProvider: ClockProvider
+    private val clockProvider: ClockProvider,
+    private val onDataChanged: (() -> Unit)? = null
 ) {
     private val treatmentDao = database.treatmentDao()
     private val scheduleDao = database.scheduleDao()
@@ -74,6 +75,7 @@ class TakeYourPillRepository(
             doseLogDao.insertAll(snapshot.doseLogs)
         }
         lastUndoSnapshot = null
+        onDataChanged?.invoke()
         return true
     }
 
@@ -204,6 +206,7 @@ class TakeYourPillRepository(
                 }
             }
         }
+        onDataChanged?.invoke()
         return createdTreatmentId
     }
 
@@ -337,6 +340,7 @@ class TakeYourPillRepository(
                 }
             }
         }
+        onDataChanged?.invoke()
         return true
     }
 
@@ -358,6 +362,7 @@ class TakeYourPillRepository(
         if (nextActive) {
             ensureTodayDosesGenerated()
         }
+        onDataChanged?.invoke()
         return nextActive
     }
 
@@ -373,6 +378,7 @@ class TakeYourPillRepository(
             )
             treatmentDao.deleteById(treatmentId)
         }
+        onDataChanged?.invoke()
         return current.name
     }
 
@@ -380,6 +386,7 @@ class TakeYourPillRepository(
         val current = doseLogDao.getById(doseId) ?: return null
         captureUndoSnapshot()
         doseLogDao.deleteById(doseId)
+        onDataChanged?.invoke()
         return current
     }
 
@@ -392,6 +399,7 @@ class TakeYourPillRepository(
             registeredAt = clockProvider.currentTimeHhmm()
         )
         doseLogDao.update(updated)
+        onDataChanged?.invoke()
         return updated
     }
 
@@ -400,6 +408,7 @@ class TakeYourPillRepository(
         captureUndoSnapshot()
         val updated = current.copy(status = DoseStatus.IGNORED)
         doseLogDao.update(updated)
+        onDataChanged?.invoke()
         return updated
     }
 
@@ -408,6 +417,7 @@ class TakeYourPillRepository(
         captureUndoSnapshot()
         val updated = current.copy(status = DoseStatus.OMITTED)
         doseLogDao.update(updated)
+        onDataChanged?.invoke()
         return updated
     }
 
@@ -420,6 +430,7 @@ class TakeYourPillRepository(
             status = DoseStatus.PENDING
         )
         doseLogDao.update(updated)
+        onDataChanged?.invoke()
         return updated
     }
 
@@ -437,6 +448,7 @@ class TakeYourPillRepository(
             doseLogDao.insertAll(seed.doseLogs)
         }
         lastUndoSnapshot = null
+        onDataChanged?.invoke()
     }
 
     suspend fun clearAllData() {
@@ -446,8 +458,11 @@ class TakeYourPillRepository(
             treatmentDao.deleteAll()
         }
         lastUndoSnapshot = null
+        onDataChanged?.invoke()
     }
 
+    suspend fun getDoseLogById(doseId: Long): DoseLogEntity? = doseLogDao.getById(doseId)
+    suspend fun getDoseLogsByDate(dateKey: String): List<DoseLogEntity> = doseLogDao.getByDate(dateKey)
     suspend fun getAllTreatmentsSnapshot(): List<TreatmentEntity> = treatmentDao.getAll()
     suspend fun getAllSchedulesSnapshot(): List<ScheduleEntity> = scheduleDao.getAll()
     suspend fun getAllDoseLogsSnapshot(): List<DoseLogEntity> = doseLogDao.getAll()
@@ -483,5 +498,6 @@ class TakeYourPillRepository(
             configStore.replace(restoredConfig)
         }
         lastUndoSnapshot = null
+        onDataChanged?.invoke()
     }
 }

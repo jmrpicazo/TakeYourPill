@@ -24,6 +24,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,10 +51,13 @@ import com.takeyourpill.app.ui.today.TodayScreen
 @Composable
 fun TakeYourPillApp(
     viewModel: MainViewModel,
+    systemNotificationsGranted: Boolean = true,
     onLaunchCsvExport: ((suggestedFileName: String) -> Unit)? = null,
     onLaunchZipExport: ((suggestedFileName: String) -> Unit)? = null,
     onLaunchRestorePicker: (() -> Unit)? = null,
     onRequestNotificationPermission: (() -> Unit)? = null,
+    onOpenSystemNotificationSettings: (() -> Unit)? = null,
+    onTestNotification: (() -> Unit)? = null,
     onRequestCameraPermission: (((() -> Unit)?) -> Unit)? = null,
     onPickMedicationPhoto: (((String) -> Unit) -> Unit)? = null,
     onPinVoiceShortcut: (() -> Unit)? = null,
@@ -63,6 +67,21 @@ fun TakeYourPillApp(
     val cimaState by viewModel.cimaState.collectAsStateWithLifecycle()
     var scannerOpen by remember { mutableStateOf(false) }
     var openCimaManualSearchSignal by remember { mutableStateOf(0) }
+    var hasAutoPromptedNotifications by remember { mutableStateOf(false) }
+
+    // Ensure Android 13+ POST_NOTIFICATIONS runtime dialog is requested even if the user
+    // already finished onboarding or left the default ON switch untouched.
+    LaunchedEffect(state.onboardingOpen, state.config.permisos.notificaciones, systemNotificationsGranted) {
+        if (!state.onboardingOpen &&
+            state.config.permisos.notificaciones &&
+            !systemNotificationsGranted &&
+            !hasAutoPromptedNotifications &&
+            onRequestNotificationPermission != null
+        ) {
+            hasAutoPromptedNotifications = true
+            onRequestNotificationPermission()
+        }
+    }
 
     TomaClaraTheme(
         darkTheme = state.isDarkTheme,
@@ -194,6 +213,7 @@ fun TakeYourPillApp(
                                 currentTimeHhmm = state.currentTimeHhmm,
                                 currentYear = state.currentYear,
                                 pendingRestoreFileName = state.pendingRestoreFileName,
+                                systemNotificationsGranted = systemNotificationsGranted,
                                 onSelectThemeMode = viewModel::setThemeMode,
                                 onSetNightStart = viewModel::setNightStart,
                                 onSetDayStart = viewModel::setDayStart,
@@ -221,6 +241,16 @@ fun TakeYourPillApp(
                                 onToggleNotifications = { enabled ->
                                     if (enabled) onRequestNotificationPermission?.invoke()
                                     viewModel.setNotificationsEnabled(enabled)
+                                },
+                                onOpenSystemNotificationSettings = {
+                                    onOpenSystemNotificationSettings?.invoke()
+                                },
+                                onTestNotification = {
+                                    if (onTestNotification != null) {
+                                        onTestNotification()
+                                    } else {
+                                        viewModel.showToast("Notificación de prueba enviada", canUndo = false)
+                                    }
                                 },
                                 onToggleBackground = viewModel::setBackgroundEnabled,
                                 onToggleAppActions = viewModel::setAppActionsEnabled,
@@ -295,8 +325,23 @@ fun TakeYourPillApp(
                     },
                     onSelectDataChoice = viewModel::setOnboardingChoice,
                     onPrev = viewModel::onboardingPrev,
-                    onNext = viewModel::onboardingNext,
-                    onSkip = viewModel::skipOnboarding,
+                    onNext = {
+                        if (state.onboardingStep == 2 &&
+                            state.config.permisos.notificaciones &&
+                            !systemNotificationsGranted
+                        ) {
+                            hasAutoPromptedNotifications = true
+                            onRequestNotificationPermission?.invoke()
+                        }
+                        viewModel.onboardingNext()
+                    },
+                    onSkip = {
+                        if (state.config.permisos.notificaciones && !systemNotificationsGranted) {
+                            hasAutoPromptedNotifications = true
+                            onRequestNotificationPermission?.invoke()
+                        }
+                        viewModel.skipOnboarding()
+                    },
                     onFinish = viewModel::finishOnboarding
                 )
             }

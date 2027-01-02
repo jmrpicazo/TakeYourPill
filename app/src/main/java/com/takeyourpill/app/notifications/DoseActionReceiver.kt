@@ -24,10 +24,12 @@ class DoseActionReceiver : BroadcastReceiver() {
                         val isLate = intent.getBooleanExtra(DoseNotificationHelper.EXTRA_IS_LATE, false)
                         app.repository.confirmDose(doseId, isLate = isLate)
                         DoseNotificationHelper.cancelDoseNotification(context, doseId)
+                        DoseAlarmScheduler.rescheduleAll(context, app.repository, app.clockProvider)
                     }
                     ACTION_POSTPONE_DOSE -> {
                         app.repository.postponeDose(doseId)
                         DoseNotificationHelper.cancelDoseNotification(context, doseId)
+                        DoseAlarmScheduler.rescheduleAll(context, app.repository, app.clockProvider)
                     }
                 }
             } finally {
